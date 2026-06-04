@@ -1,0 +1,38 @@
+import { describe, it, expect } from "vitest";
+import { decodeAction } from "../src/ai/ActionDecoder";
+import { getBallConfig, ANGLE_BUCKETS } from "../src/config/BallConfig";
+
+describe("ActionDecoder", () => {
+  it("decodes sword actions", () => {
+    expect(decodeAction(getBallConfig("sword"), 0)).toEqual({ kind: "wait" });
+    expect(decodeAction(getBallConfig("sword"), 1)).toEqual({ kind: "combo" });
+    expect(decodeAction(getBallConfig("sword"), 2)).toEqual({ kind: "noop" });
+  });
+
+  it("decodes shield actions including aim angle", () => {
+    expect(decodeAction(getBallConfig("shield"), 0)).toEqual({ kind: "wait" });
+    expect(decodeAction(getBallConfig("shield"), 1)).toEqual({
+      kind: "activateSpecial",
+    });
+    expect(decodeAction(getBallConfig("shield"), 2)).toEqual({
+      kind: "aimShield",
+      angle: ANGLE_BUCKETS[0],
+    });
+    expect(decodeAction(getBallConfig("shield"), 9)).toEqual({
+      kind: "aimShield",
+      angle: ANGLE_BUCKETS[7],
+    });
+  });
+
+  it("decodes dagger throw actions to arc angles", () => {
+    expect(decodeAction(getBallConfig("dagger"), 0)).toEqual({ kind: "wait" });
+    expect(decodeAction(getBallConfig("dagger"), 1)).toEqual({
+      kind: "throw",
+      angle: ANGLE_BUCKETS[0],
+    });
+    expect(decodeAction(getBallConfig("dagger"), 8)).toEqual({
+      kind: "throw",
+      angle: ANGLE_BUCKETS[7],
+    });
+  });
+});
