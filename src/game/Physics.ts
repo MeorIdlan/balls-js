@@ -5,6 +5,11 @@ import { createArenaWalls } from "./Arena";
 
 const { Engine, World, Bodies, Body } = Matter;
 
+/** Clamp `v` into the inclusive range [min, max]. */
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
 /**
  * Matter.js world wrapper. Owns the engine, the enclosing arena walls, and the
  * mapping between Ball entities and their physics bodies.
@@ -65,6 +70,73 @@ export class Physics {
 
   bodyOf(ball: Ball): Matter.Body | undefined {
     return this.bodies.get(ball);
+  }
+
+  /**
+   * Freeze a ball in place: zero velocity and disable gravity effect for this
+   * body. Call unfreeze() to return to normal physics.
+   */
+  freeze(ball: Ball): void {
+    const body = this.bodies.get(ball);
+    if (!body) return;
+    Body.setVelocity(body, { x: 0, y: 0 });
+    Body.setStatic(body, true);
+  }
+
+  /**
+   * Restore a previously frozen ball to a dynamic physics body.
+   * Velocity is zeroed so the body doesn't jump on unfreeze.
+   */
+  unfreeze(ball: Ball): void {
+    const body = this.bodies.get(ball);
+    if (!body) return;
+    Body.setStatic(body, false);
+    Body.setVelocity(body, { x: 0, y: 0 });
+    ball.body.vx = 0;
+    ball.body.vy = 0;
+  }
+
+  /**
+   * Nudge a ball's position by `distance` pixels along `angle` (radians).
+   * Uses ball.body as the position source so stepLogic-only tests (no physics.step())
+   * remain correct. Also updates the underlying physics body for real matches.
+   * Used during the sword combo's advance phase.
+   */
+  nudge(ball: Ball, angle: number, distance: number): void {
+    const body = this.bodies.get(ball);
+    if (!body) return;
+    // Clamp to the arena interior so combo advance can't push a frozen ball
+    // through a wall (the body is static during a combo and won't collide).
+    const r = ball.config.radius;
+    const newX = clamp(
+      ball.body.x + Math.cos(angle) * distance,
+      r,
+      ARENA.width - r,
+    );
+    const newY = clamp(
+      ball.body.y + Math.sin(angle) * distance,
+      r,
+      ARENA.height - r,
+    );
+    Body.setPosition(body, { x: newX, y: newY });
+    ball.body.x = newX;
+    ball.body.y = newY;
+  }
+
+  /**
+   * Apply a forward dash velocity to a ball along `angle` at `speed` px/tick.
+   * Restores dynamic mode first if the ball was frozen.
+   * Writes velocity directly to ball.body so stepLogic-only tests see the change.
+   */
+  dash(ball: Ball, angle: number, speed: number): void {
+    const body = this.bodies.get(ball);
+    if (!body) return;
+    if (body.isStatic) Body.setStatic(body, false);
+    const vx = Math.cos(angle) * speed;
+    const vy = Math.sin(angle) * speed;
+    Body.setVelocity(body, { x: vx, y: vy });
+    ball.body.vx = vx;
+    ball.body.vy = vy;
   }
 
   /** Reset both balls to spawn points with fresh random velocities. */

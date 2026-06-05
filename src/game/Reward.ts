@@ -68,6 +68,7 @@ export function computeReward(
       break;
     case "shield":
       r += 1.0 * events.damageAbsorbedFraction;
+      r += 0.3 * events.damageDealt; // credit shield-contact damage output
       r += -1.5 * normTaken;
       if (events.idleSpecial) r += -0.1;
       break;
@@ -82,7 +83,10 @@ export function computeReward(
 }
 
 /** Terminal outcome for a ball given both balls' alive state. */
-export function outcomeFor(self: Ball, opponent: Ball): "win" | "loss" | "ongoing" {
+export function outcomeFor(
+  self: Ball,
+  opponent: Ball,
+): "win" | "loss" | "ongoing" {
   if (!opponent.alive && self.alive) return "win";
   if (!self.alive) return "loss";
   return "ongoing";

@@ -12,6 +12,35 @@ export interface BodyState {
   vy: number;
 }
 
+// ---------------------------------------------------------------------------
+// Sword combo state machine types
+// ---------------------------------------------------------------------------
+
+/**
+ * A single phase in the sword combo timeline.
+ *  - prepare: move the sword from centre to the first arc end (no damage)
+ *  - slash:   sweep the sword from one arc end to the other (damage on entry)
+ *  - pause:   hold the sword at the arc end between slash groups (no damage)
+ *  - return:  move the sword from the arc end back to centre (no damage)
+ *  - thrust:  launch the ball forward (rectangle hit + dash), ends the combo
+ */
+export type ComboPhaseKind =
+  | "prepare"
+  | "slash"
+  | "pause"
+  | "return"
+  | "thrust";
+
+export interface ComboPhase {
+  readonly kind: ComboPhaseKind;
+  /** Duration in ticks (ignored for "thrust" which is instant). */
+  readonly ticks: number;
+  /** Sword angle (radians) at the start of this phase. */
+  readonly fromAngle: number;
+  /** Sword angle (radians) at the end of this phase. */
+  readonly toAngle: number;
+}
+
 /**
  * A ball entity: health, weapon/ability state, persistent bonus accumulators,
  * shield block count, and the list of bleed instances currently afflicting it.
@@ -40,11 +69,41 @@ export class Ball {
   /** Ticks remaining until ability 1 is ready (0 = ready). */
   ability1CooldownTicks = 0;
 
+  // -- sword combo state machine -------------------------------------------
+
+  /** Whether a sword combo is currently executing (ball is locked). */
+  comboActive = false;
+  /** Facing direction locked at combo initiation (radians) — the chosen aim. */
+  comboFacing = 0;
+  /** Ordered list of phases making up the current combo. */
+  comboPhases: ComboPhase[] = [];
+  /** Index of the currently executing phase in comboPhases. */
+  comboPhaseIdx = 0;
+  /** Ticks remaining in the current ticking phase. */
+  comboPhaseTicks = 0;
+  /** Total ticks of the current phase (for render interpolation). */
+  comboPhaseTotalTicks = 0;
+  /** Current sword visual angle (radians) — interpolated across the phase. */
+  comboSwordAngle = 0;
+
+  /** Kind of the currently executing combo phase, or null when idle. */
+  get comboPhaseKind(): ComboPhaseKind | null {
+    if (!this.comboActive) return null;
+    return this.comboPhases[this.comboPhaseIdx]?.kind ?? null;
+  }
+
   /** Shield special mode flags. */
   isInShieldSpecial = false;
-  private shieldSpecialTicksRemaining = 0;
+  /** Ticks remaining in shield special mode (0 when inactive). */
+  shieldSpecialTicksRemaining = 0;
   /** Current decoupled shield aim angle (radians), used while in special mode. */
   shieldAngle = 0;
+  /**
+   * Whether the opponent is currently overlapping this shield's hitbox. The
+   * shield deals contact damage only on entry (false→true); it does not keep
+   * dealing damage while the opponent stays inside. Reset on exit.
+   */
+  shieldContactActive = false;
 
   constructor(config: BallConfig, body: BodyState) {
     this.config = config;
@@ -58,6 +117,14 @@ export class Ball {
 
   get activeBleedCount(): number {
     return this.bleeds.length;
+  }
+
+  /** Sum of damagePerTick across all non-expired bleed instances (per game tick). */
+  get totalBleedDps(): number {
+    return this.bleeds.reduce(
+      (sum, b) => sum + (b.expired ? 0 : b.damagePerTick),
+      0,
+    );
   }
 
   // -- damage & bonuses ------------------------------------------------------
@@ -86,13 +153,21 @@ export class Ball {
   /**
    * Current damage reduction fraction (0..cap).
    * Passive: base + (cap - base) * (1 - e^{-k * blockCount}).
-   * Special: a fixed lower reduction traded for wider coverage.
+   * Special: the current passive value lowered by `specialReductionPenalty`
+   * (traded for wider coverage). The special never raises reduction above its
+   * current passive value.
    */
   shieldReduction(): number {
     const s = this.config.shield;
     if (!s) return 0;
-    if (this.isInShieldSpecial) return s.specialReduction;
-    return s.baseReduction + (s.asymptoticCap - s.baseReduction) * (1 - Math.exp(-s.scalingK * this.blockCount));
+    const passive =
+      s.baseReduction +
+      (s.asymptoticCap - s.baseReduction) *
+        (1 - Math.exp(-s.scalingK * this.blockCount));
+    if (this.isInShieldSpecial) {
+      return passive * (1 - s.specialReductionPenalty);
+    }
+    return passive;
   }
 
   enterShieldSpecial(): void {
@@ -152,8 +227,16 @@ export class Ball {
     this.blockCount = 0;
     this.bleeds = [];
     this.ability1CooldownTicks = 0;
+    this.comboActive = false;
+    this.comboFacing = 0;
+    this.comboPhases = [];
+    this.comboPhaseIdx = 0;
+    this.comboPhaseTicks = 0;
+    this.comboPhaseTotalTicks = 0;
+    this.comboSwordAngle = 0;
     this.isInShieldSpecial = false;
     this.shieldSpecialTicksRemaining = 0;
     this.shieldAngle = 0;
+    this.shieldContactActive = false;
   }
 }

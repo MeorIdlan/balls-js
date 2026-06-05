@@ -55,7 +55,7 @@ export function encodeState(self: Ball, opponent: Ball): StateVector {
     clamp(self.body.vy / maxV, -1, 1),
     clamp(self.health / self.config.maxHealth, 0, 1),
     clamp(self.ability1CooldownTicks / selfCdMax, 0, 1),
-    0, // ability2 reserved
+    self.comboActive ? 1 : 0, // self combo-lock flag
     0, // ability3 reserved
     // opponent
     clamp(ox / ARENA.width, 0, 1),
@@ -64,7 +64,7 @@ export function encodeState(self: Ball, opponent: Ball): StateVector {
     clamp(opponent.body.vy / maxV, -1, 1),
     clamp(opponent.health / opponent.config.maxHealth, 0, 1),
     clamp(opponent.ability1CooldownTicks / oppCdMax, 0, 1),
-    0, // opponentAbility2 reserved
+    opponent.comboActive ? 1 : 0, // opponent combo-lock flag
     opponent.isInShieldSpecial ? 1 : 0,
     // derived
     clamp(dist / ARENA_DIAGONAL, 0, 1),

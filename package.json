@@ -5,17 +5,20 @@
   "type": "module",
   "description": "2D physics-driven arena ball-fighting game with in-browser DQN agents.",
   "scripts": {
+    "postinstall": "patch-package",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "train": "vite-node src/train/headless.ts"
+    "train": "vite-node src/train/cli.ts",
+    "wipe-weights": "vite-node src/train/wipeWeights.ts"
   },
   "devDependencies": {
     "@types/matter-js": "^0.20.2",
     "@types/node": "^25.9.1",
+    "patch-package": "^8.0.1",
     "typescript": "^6.0.3",
     "vite": "^8.0.16",
     "vite-node": "^6.0.0",
@@ -24,9 +27,14 @@
   "dependencies": {
     "@pixi/particle-emitter": "^5.0.10",
     "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-node": "^4.22.0",
     "@types/howler": "^2.2.13",
     "howler": "^2.2.4",
     "matter-js": "^0.20.0",
     "pixi.js": "^8.19.0"
+  },
+  "overrides": {
+    "@mapbox/node-pre-gyp": "^2.0.3",
+    "tar": "^7.5.16"
   }
 }

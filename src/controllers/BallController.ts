@@ -12,4 +12,17 @@ export interface BallController {
    * @returns the chosen action index (valid range depends on ball type).
    */
   getAction(state: StateVector): Action;
+
+  /**
+   * Optional hook the game loop calls each tick (before `getAction`) to inform
+   * the controller whether its ball is currently in shield-special mode, so
+   * action masking can be mode-correct. Controllers that don't need it omit it.
+   */
+  setShieldSpecial?(active: boolean): void;
+
+  /**
+   * Optional cleanup hook. Controllers holding native resources (e.g. a
+   * `DQNController`'s TF.js models) release them here when the match ends.
+   */
+  dispose?(): void;
 }

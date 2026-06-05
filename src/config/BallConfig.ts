@@ -56,14 +56,51 @@ export interface SwordParams {
   thrustDamage: number;
   /** Bonus damage added to the accumulator per successful combo hit. */
   bonusDamagePerHit: number;
-  /** Number of wide arc swings before the thrust. */
+  /**
+   * Number of arc-swing groups in the combo.
+   * Groups alternate in slash count: 1, 2, 1, 2, … so arcSwings=3 → [1,2,1].
+   */
   arcSwings: number;
   /** Combo cooldown in ticks. */
   comboCooldownTicks: number;
-  /** Half-angle (radians) of the wide arc swing hitbox in front of the ball. */
+  /**
+   * Half-angle (radians) of the wide combo arc swing — the swing sweeps the
+   * full ±arcHalfAngle span, so the total arc length is 2·arcHalfAngle.
+   * Also used for SLASH damage detection.
+   */
   arcHalfAngle: number;
-  /** Reach of the sword hitbox beyond the ball radius. */
-  reach: number;
+  /**
+   * Inner radius (px from ball centre) of the slash arc hitbox band.
+   * Together with arcOuterOffset this defines the annular slash wedge.
+   */
+  arcInnerOffset: number;
+  /** Outer radius (px from ball centre) of the slash arc hitbox band. */
+  arcOuterOffset: number;
+  /**
+   * Distance (px) the ball drifts forward along the combo aim direction over
+   * the course of a single slash. Spread evenly across the slash's ticks.
+   */
+  slashAdvanceDistance: number;
+
+  // -- rectangle hitbox (passive contact + thrust) --
+  /** Length of the rectangle hitbox (along the sword axis). */
+  hitboxLength: number;
+  /** Width of the rectangle hitbox (perpendicular to sword axis). */
+  hitboxWidth: number;
+  /** Distance from ball centre to the near edge of the rectangle hitbox. */
+  hitboxOffset: number;
+
+  // -- combo timing --
+  /** Ticks to move the sword from centre to the first arc end (prepare). */
+  prepareTicks: number;
+  /** Ticks for each slash sweep from one arc end to the other. */
+  slashTicks: number;
+  /** Ticks the combo pauses between slash groups (sword held at the arc end). */
+  slashPauseTicks: number;
+  /** Ticks to return the sword from the arc end back to centre before the thrust. */
+  returnTicks: number;
+  /** Forward launch speed (px/tick) applied to the ball on the thrust. */
+  thrustDashSpeed: number;
 }
 
 export interface ShieldParams {
@@ -75,14 +112,27 @@ export interface ShieldParams {
   scalingK: number;
   /** Special ability duration in ticks. */
   specialDurationTicks: number;
-  /** Flat reduction while the special is active (lower than passive value). */
-  specialReduction: number;
+  /**
+   * Fraction by which the current passive reduction is lowered while the
+   * special is active. Applied multiplicatively: the special reduction equals
+   * `passiveCurve * (1 - specialReductionPenalty)`. The special never raises
+   * the reduction above its current passive value.
+   */
+  specialReductionPenalty: number;
+  /** Damage dealt when the shield arc hitbox contacts the opponent. */
+  contactDamage: number;
   /** Passive shield arc half-width in radians. */
   passiveArcHalfWidth: number;
   /** Special-mode shield arc half-width in radians (wider). */
   specialArcHalfWidth: number;
   /** Special cooldown in ticks. */
   specialCooldownTicks: number;
+
+  // -- hitbox geometry (affects rendering) --
+  /** Distance from ball centre where the arc band starts (inner radius, px). */
+  arcOffset: number;
+  /** Thickness of the shield arc band, extending outward from arcOffset (px). */
+  arcThickness: number;
 }
 
 export interface DaggerParams {
@@ -100,6 +150,10 @@ export interface DaggerParams {
   orbitRadius: number;
   /** Orbit rotation speed in radians per tick. */
   orbitSpeed: number;
+  /** Length of each orbiting dagger rectangle (px). */
+  orbitDaggerLength: number;
+  /** Width of each orbiting dagger rectangle (px). */
+  orbitDaggerWidth: number;
   /** Number of daggers spawned per throw. */
   daggersPerThrow: number;
   /** Half-width (radians) of the thrown arc spread. */
@@ -108,8 +162,14 @@ export interface DaggerParams {
   thrownDamage: number;
   /** Throw ability cooldown in ticks. */
   throwCooldownTicks: number;
-  /** Speed of a thrown dagger in pixels per tick. */
+  /** Travel speed of a thrown dagger in pixels per tick. */
   thrownSpeed: number;
+  /** Length of each thrown dagger rectangle (px). */
+  thrownDaggerLength: number;
+  /** Width of each thrown dagger rectangle (px). */
+  thrownDaggerWidth: number;
+  /** Maximum ticks a thrown dagger lives before despawning. */
+  thrownLifetimeTicks: number;
 }
 
 export interface BallConfig {
@@ -126,7 +186,7 @@ export interface BallConfig {
 export const BALL_CONFIGS: Record<BallType, BallConfig> = {
   sword: {
     type: "sword",
-    actionSpaceSize: 4, // 0 wait, 1 combo, 2-3 reserved
+    actionSpaceSize: 9, // 0 wait, 1-8 combo at 8 aim angles
     maxHealth: 100,
     radius: 24,
     mass: 5,
@@ -136,9 +196,21 @@ export const BALL_CONFIGS: Record<BallType, BallConfig> = {
       thrustDamage: 10,
       bonusDamagePerHit: 1.5,
       arcSwings: 3,
-      comboCooldownTicks: 90,
-      arcHalfAngle: Math.PI / 3, // 60° half-angle → 120° sweep
-      reach: 28,
+      comboCooldownTicks: 300,
+      arcHalfAngle: Math.PI / 3, // 60° half-angle → 120° sweep (slash detection)
+      arcInnerOffset: 30, // band starts at the ball surface
+      arcOuterOffset: 66, // band extends to 60 px from centre
+      slashAdvanceDistance: 8, // ball drifts 8 px forward per slash
+      // Rectangle hitbox (passive contact + thrust)
+      hitboxLength: 36,
+      hitboxWidth: 10,
+      hitboxOffset: 30, // starts at ball centre
+      // Combo timing
+      prepareTicks: 10,
+      slashTicks: 5,
+      slashPauseTicks: 25,
+      returnTicks: 15,
+      thrustDashSpeed: 22,
     },
   },
   shield: {
@@ -153,10 +225,14 @@ export const BALL_CONFIGS: Record<BallType, BallConfig> = {
       // k chosen so 0.8*(1-e^{-k*12}) ≈ 0.4 (50% of cap) → k ≈ 0.0578
       scalingK: 0.06,
       specialDurationTicks: 120,
-      specialReduction: 0.3,
+      specialReductionPenalty: 0.2, // special lowers current reduction by 20%
+      contactDamage: 4, // shield arc deals damage on contact
       passiveArcHalfWidth: Math.PI / 4, // 45° half → 90° arc
       specialArcHalfWidth: Math.PI / 2, // 90° half → 180° arc
       specialCooldownTicks: 240,
+      // Hitbox geometry
+      arcOffset: 30, // inner edge starts 30 px from centre
+      arcThickness: 30, // band extends 30 px outward
     },
   },
   dagger: {
@@ -172,12 +248,17 @@ export const BALL_CONFIGS: Record<BallType, BallConfig> = {
       bleedTickInterval: 30, // every 0.5s at 60fps
       bleedDurationTicks: 180, // 3s
       orbitRadius: 34,
-      orbitSpeed: 0.12,
-      daggersPerThrow: 5,
+      orbitSpeed: 0.1,
+      orbitDaggerLength: 15,
+      orbitDaggerWidth: 5,
+      daggersPerThrow: 3,
       throwArcHalfWidth: Math.PI / 4, // 90° total arc
       thrownDamage: 4,
       throwCooldownTicks: 75,
       thrownSpeed: 16,
+      thrownDaggerLength: 12,
+      thrownDaggerWidth: 4,
+      thrownLifetimeTicks: 120, // 2s at 60fps — enough to cross the arena
     },
   },
 };

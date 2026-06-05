@@ -5,8 +5,14 @@ import { getBallConfig, ANGLE_BUCKETS } from "../src/config/BallConfig";
 describe("ActionDecoder", () => {
   it("decodes sword actions", () => {
     expect(decodeAction(getBallConfig("sword"), 0)).toEqual({ kind: "wait" });
-    expect(decodeAction(getBallConfig("sword"), 1)).toEqual({ kind: "combo" });
-    expect(decodeAction(getBallConfig("sword"), 2)).toEqual({ kind: "noop" });
+    expect(decodeAction(getBallConfig("sword"), 1)).toEqual({
+      kind: "combo",
+      angle: ANGLE_BUCKETS[0],
+    });
+    expect(decodeAction(getBallConfig("sword"), 2)).toEqual({
+      kind: "combo",
+      angle: ANGLE_BUCKETS[1],
+    });
   });
 
   it("decodes shield actions including aim angle", () => {

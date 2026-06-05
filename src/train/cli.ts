@@ -1,0 +1,57 @@
+// Register the Node.js TF backend before any other TF.js import executes.
+import "@tensorflow/tfjs-node";
+import type { BallType } from "../types";
+import { existsSync } from "node:fs";
+import { selfPlay } from "./selfPlay";
+import { crossPlay } from "./crossPlay";
+
+/**
+ * Headless training CLI entry. Always runs when invoked (it is only ever used as
+ * an entry point), so it needs no "is-main" guard — which is unreliable under
+ * vite-node anyway. Positional args are read from argv[2:], which is consistent
+ * under both `node` and `vite-node`.
+ *
+ *   npm run train -- self <type|all> [episodes]
+ *   npm run train -- cross [episodesPerMatchup]
+ *
+ * Defaults to self-play of the sword if no args are given.
+ *
+ * After training, metadata.json is written alongside model files in BOTH
+ * the training artifacts dir (weights/) and the public browser dir (public/weights/).
+ */
+const ALL_TYPES: BallType[] = ["sword", "shield", "dagger"];
+
+const mode = process.argv[2] ?? "self";
+
+if (mode === "cross") {
+  const episodes = Number(process.argv[3] ?? 2000);
+  console.log(`Cross-play: ${episodes} episodes per matchup`);
+  const selfPlayDir = (t: BallType) => `./weights/${t}-agent-v1`;
+  await crossPlay(
+    episodes,
+    // Warm-start from Stage 1 weights when they exist, else start fresh.
+    (t) =>
+      existsSync(`${selfPlayDir(t)}/model.json`) ? selfPlayDir(t) : undefined,
+    (t) => `./weights/${t}-agent-v2`,
+    (t) => `./public/weights/${t}-agent-v2`,
+  );
+  console.log("Cross-play complete. Saved weights/<type>-agent-v2");
+} else {
+  // self-play (the default). `mode` doubles as the ball type for convenience:
+  //   npm run train -- sword 2000   OR   npm run train -- self sword 2000
+  const typeArg = mode === "self" ? (process.argv[3] ?? "sword") : mode;
+  const episodes = Number(
+    (mode === "self" ? process.argv[4] : process.argv[3]) ?? 2000,
+  );
+  const targets = typeArg === "all" ? ALL_TYPES : [typeArg as BallType];
+  for (const t of targets) {
+    console.log(`Self-play: training ${t} for ${episodes} episodes...`);
+    await selfPlay(
+      t,
+      episodes,
+      `./weights/${t}-agent-v1`,
+      `./public/weights/${t}-agent-v1`,
+    );
+    console.log(`Saved weights/${t}-agent-v1`);
+  }
+}

@@ -24,13 +24,24 @@ export class DQNController implements BallController {
   /** Load a trained agent from a saved model path and wrap it as a controller. */
   static async load(config: BallConfig, path: string): Promise<DQNController> {
     const agent = new DQNAgent(config);
-    await agent.load(path);
+    try {
+      await agent.load(path);
+    } catch (err) {
+      // The agent built networks in its constructor; release them on failure.
+      agent.dispose();
+      throw err;
+    }
     return new DQNController(agent);
   }
 
   /** The game loop informs the controller of mode changes for masking. */
   setShieldSpecial(active: boolean): void {
     this.isInShieldSpecial = active;
+  }
+
+  /** Release the underlying TF.js models. */
+  dispose(): void {
+    this.agent.dispose();
   }
 
   getAction(state: StateVector): Action {

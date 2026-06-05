@@ -55,9 +55,12 @@ interface BallController {
 
 Implementations:
 
-- `HumanController` — reads keyboard input, maps keys to action indices
 - `DQNController` — runs inference on a loaded TF.js model, returns argmax action
-- `ScriptedController` — hardcoded behavior for early training opponents
+- `ScriptedController` — hardcoded behavior for early training opponents and as the
+  live-game AI fallback before/without trained weights
+
+The live game is **AI vs. AI**: every ball is driven by a `DQNController` (with a
+`ScriptedController` fallback). There is no human-controlled ball.
 
 This abstraction must be in place before any input handling is written. Do not wire keyboard input directly to ball logic.
 
@@ -116,9 +119,8 @@ src/
     ActionMask.ts         — per-ball, per-mode action masking logic
   controllers/
     BallController.ts     — interface
-    HumanController.ts    — keyboard → action index
     DQNController.ts      — TF.js model inference → action index
-    ScriptedController.ts — deterministic behavior for training opponents
+    ScriptedController.ts — deterministic behavior for training opponents / AI fallback
   renderer/
     Renderer.ts           — Pixi.js app setup
     BallView.ts           — ball sprite, weapon sprite, VFX hooks

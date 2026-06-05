@@ -142,12 +142,12 @@ export class DQNAgent {
     return history.history.loss[0] as number;
   }
 
-  async save(path: string): Promise<void> {
-    await this.online.save(path);
+  async save(dest: string | tf.io.IOHandler): Promise<void> {
+    await this.online.save(dest);
   }
 
-  async load(path: string): Promise<void> {
-    this.online = await tf.loadLayersModel(path);
+  async load(source: string | tf.io.IOHandler): Promise<void> {
+    this.online = await tf.loadLayersModel(source);
     this.online.compile({
       optimizer: tf.train.adam(DQN.learningRate),
       loss: "meanSquaredError",

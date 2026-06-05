@@ -5,12 +5,332 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ball Battle</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #0d0d12; overflow: hidden; }
-      #app { width: 100vw; height: 100vh; }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0d0d12;
+        font-family:
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          sans-serif;
+        color: #e8e8f0;
+      }
+
+      /* ── Root layout ── */
+      #layout {
+        display: flex;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      /* ── Left navbar ── */
+      #left-panel {
+        width: 240px;
+        flex-shrink: 0;
+        background: rgba(14, 14, 22, 0.97);
+        border-right: 1px solid #2a2a3f;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        overflow-y: auto;
+        padding: 20px 16px;
+      }
+      #left-panel h1 {
+        margin: 0 0 20px 0;
+        font-size: 18px;
+        font-weight: 700;
+        color: #a8b8ff;
+        letter-spacing: 0.04em;
+      }
+      .nav-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 20px;
+      }
+      .nav-divider {
+        height: 1px;
+        background: #2a2a3f;
+        margin: 4px 0 16px 0;
+      }
+      .slot {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .slot label {
+        font-size: 11px;
+        opacity: 0.6;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+      }
+      select {
+        background: #15151f;
+        color: #e8e8f0;
+        border: 1px solid #44445f;
+        border-radius: 7px;
+        padding: 7px 9px;
+        font-size: 14px;
+        width: 100%;
+        cursor: pointer;
+      }
+      select:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button {
+        background: #4aa3ff;
+        color: #08111f;
+        border: none;
+        border-radius: 7px;
+        padding: 9px 14px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        width: 100%;
+        text-align: center;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button.stop {
+        background: #ff5a5a;
+        color: #1f0808;
+      }
+      button.secondary {
+        background: transparent;
+        color: #9090b0;
+        border: 1px solid #33334a;
+        font-weight: 500;
+      }
+      button.secondary:hover:not(:disabled) {
+        background: #1e1e2e;
+        color: #c8c8e0;
+      }
+      button.secondary.active {
+        color: #a8b8ff;
+        border-color: #5566cc;
+      }
+      .loading-note {
+        font-size: 12px;
+        opacity: 0.5;
+        text-align: center;
+      }
+
+      /* Training details accordion */
+      #training-details {
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 6px;
+      }
+      #training-details.open {
+        display: flex;
+      }
+      .ball-info-card {
+        background: #12121c;
+        border: 1px solid #2a2a3f;
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      .ball-info-card h3 {
+        margin: 0 0 6px 0;
+        font-size: 13px;
+        font-weight: 600;
+        color: #a8b8ff;
+        text-transform: capitalize;
+      }
+      .info-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        color: #9090b0;
+      }
+      .info-row span:last-child {
+        color: #e8e8f0;
+        text-align: right;
+      }
+      .info-section-title {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #5566aa;
+        margin: 6px 0 2px 0;
+      }
+
+      /* ── Arena center ── */
+      #arena-wrap {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        position: relative;
+        min-width: 0;
+      }
+      #app {
+        position: relative;
+        /* Size set by JS via ResizeObserver */
+      }
+
+      /* Winner banner */
+      #winner-banner {
+        display: none;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(10, 10, 18, 0.93);
+        border: 1px solid #5566cc;
+        border-radius: 12px;
+        padding: 20px 36px;
+        text-align: center;
+        pointer-events: none;
+        z-index: 10;
+      }
+      #winner-banner.visible {
+        display: block;
+      }
+      #winner-banner .winner-title {
+        font-size: 26px;
+        font-weight: 700;
+        color: #ffd966;
+        margin-bottom: 6px;
+      }
+      #winner-banner .winner-sub {
+        font-size: 13px;
+        color: #8888aa;
+      }
+
+      /* ── Right stats panel ── */
+      #right-panel {
+        width: 280px;
+        flex-shrink: 0;
+        background: rgba(14, 14, 22, 0.97);
+        border-left: 1px solid #2a2a3f;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        overflow-y: auto;
+        padding: 20px 14px;
+      }
+      #right-panel h2 {
+        margin: 0 0 14px 0;
+        font-size: 14px;
+        font-weight: 600;
+        color: #7080c0;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+      }
+      .stats-placeholder {
+        font-size: 13px;
+        color: #4a4a6a;
+        text-align: center;
+        margin-top: 20px;
+      }
+      .ball-stats-card {
+        background: #12121c;
+        border: 1px solid #2a2a3f;
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-bottom: 12px;
+        font-size: 12px;
+        line-height: 1.7;
+      }
+      .ball-stats-card h3 {
+        margin: 0 0 8px 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .ball-stats-card h3 .ball-tag {
+        font-size: 10px;
+        font-weight: 500;
+        opacity: 0.6;
+        margin-left: 4px;
+        text-transform: uppercase;
+      }
+      .stat-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+        color: #6868a0;
+      }
+      .stat-row span:last-child {
+        color: #d0d0e8;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .stat-section {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+        color: #3a3a6a;
+        margin: 6px 0 2px 0;
+      }
+      .health-bar-wrap {
+        background: #1e1e2e;
+        border-radius: 4px;
+        height: 5px;
+        margin: 4px 0 8px 0;
+        overflow: hidden;
+      }
+      .health-bar-fill {
+        height: 100%;
+        border-radius: 4px;
+        transition: width 0.05s linear;
+      }
+      .debuff-tag {
+        display: inline-block;
+        background: #3a1a1a;
+        border: 1px solid #aa4444;
+        color: #ff8888;
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 10px;
+        margin: 1px 2px 1px 0;
+      }
+      .buff-tag {
+        display: inline-block;
+        background: #1a2a3a;
+        border: 1px solid #4488aa;
+        color: #88ccff;
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 10px;
+        margin: 1px 2px 1px 0;
+      }
     </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="layout">
+      <!-- Left: persistent navbar -->
+      <div id="left-panel"></div>
+
+      <!-- Center: arena canvas -->
+      <div id="arena-wrap">
+        <div id="app"></div>
+        <div id="winner-banner">
+          <div class="winner-title" id="winner-title-text"></div>
+          <div class="winner-sub" id="winner-sub-text"></div>
+        </div>
+      </div>
+
+      <!-- Right: live stats -->
+      <div id="right-panel"></div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

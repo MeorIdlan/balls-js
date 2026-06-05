@@ -9,7 +9,7 @@ import {
 
 describe("BallConfig", () => {
   it("defines action space sizes matching the spec", () => {
-    expect(BALL_CONFIGS.sword.actionSpaceSize).toBe(4);
+    expect(BALL_CONFIGS.sword.actionSpaceSize).toBe(9);
     expect(BALL_CONFIGS.shield.actionSpaceSize).toBe(10);
     expect(BALL_CONFIGS.dagger.actionSpaceSize).toBe(9);
   });

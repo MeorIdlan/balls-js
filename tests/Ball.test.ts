@@ -46,13 +46,15 @@ describe("Ball", () => {
       expect(r).toBeLessThan(0.8);
     });
 
-    it("uses the fixed special reduction while in special mode", () => {
+    it("lowers the current passive reduction by the special penalty", () => {
       const b = makeBall("shield");
       for (let i = 0; i < 50; i++) b.registerBlock();
+      const passive = b.shieldReduction();
       b.enterShieldSpecial();
-      expect(b.shieldReduction()).toBeCloseTo(
-        getBallConfig("shield").shield!.specialReduction,
-      );
+      const penalty = getBallConfig("shield").shield!.specialReductionPenalty;
+      expect(b.shieldReduction()).toBeCloseTo(passive * (1 - penalty));
+      // The special never raises reduction above the current passive value.
+      expect(b.shieldReduction()).toBeLessThan(passive);
     });
   });
 

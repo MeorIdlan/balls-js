@@ -22,7 +22,7 @@ export type StateVector = [
   number, // 3  normalisedVelocityY        -1..1
   number, // 4  normalisedHealth            0..1
   number, // 5  ability1Cooldown            0..1
-  number, // 6  ability2Cooldown            0..1
+  number, // 6  selfComboLock               0 or 1
   number, // 7  ability3Cooldown            0..1
   // --- opponent (8) ---
   number, // 8  opponentNormX               0..1
@@ -31,7 +31,7 @@ export type StateVector = [
   number, // 11 opponentNormVelocityY      -1..1
   number, // 12 opponentHealth              0..1
   number, // 13 opponentAbility1Cooldown    0..1
-  number, // 14 opponentAbility2Cooldown    0..1
+  number, // 14 opponentComboLock           0 or 1
   number, // 15 opponentIsInSpecial         0 or 1
   // --- derived (2) ---
   number, // 16 normalisedDistance          0..1

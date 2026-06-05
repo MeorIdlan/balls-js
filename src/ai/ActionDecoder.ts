@@ -5,7 +5,7 @@ import { ANGLE_BUCKETS } from "../config/BallConfig";
 export type DecodedAction =
   | { kind: "wait" }
   | { kind: "noop" } // reserved/unused slot — behaves as wait
-  | { kind: "combo" }
+  | { kind: "combo"; angle: number }
   | { kind: "activateSpecial" }
   | { kind: "aimShield"; angle: number }
   | { kind: "throw"; angle: number };
@@ -15,12 +15,14 @@ export type DecodedAction =
  * (see specs/dqn.md and specs/starter_balls.md). Angles use the shared 8-bucket
  * 45° discretisation in ANGLE_BUCKETS.
  */
-export function decodeAction(config: BallConfig, action: number): DecodedAction {
+export function decodeAction(
+  config: BallConfig,
+  action: number,
+): DecodedAction {
   switch (config.type) {
     case "sword":
       if (action === 0) return { kind: "wait" };
-      if (action === 1) return { kind: "combo" };
-      return { kind: "noop" }; // slots 2-3 reserved
+      return { kind: "combo", angle: ANGLE_BUCKETS[action - 1] };
 
     case "shield":
       if (action === 0) return { kind: "wait" };

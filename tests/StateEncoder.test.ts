@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { encodeState, ability1CooldownMax } from "../src/ai/StateEncoder";
 import { Ball } from "../src/game/Ball";
-import { getBallConfig, ARENA, STATE_VECTOR_SIZE } from "../src/config/BallConfig";
+import {
+  getBallConfig,
+  ARENA,
+  STATE_VECTOR_SIZE,
+} from "../src/config/BallConfig";
 import { STATE_VECTOR_SIZE as SIZE_FROM_TYPES } from "../src/types";
 
 function ball(type: "sword" | "shield" | "dagger", body: any) {
@@ -65,9 +69,25 @@ describe("StateEncoder", () => {
     opp.enterShieldSpecial();
     const v = encodeState(self, opp);
     expect(v[15]).toBe(1); // opponentIsInSpecial
-    expect(v[6]).toBe(0); // ability2 reserved
+    expect(v[6]).toBe(0); // self combo-lock (idle)
     expect(v[7]).toBe(0); // ability3 reserved
-    expect(v[14]).toBe(0); // opponentAbility2 reserved
+    expect(v[14]).toBe(0); // opponent combo-lock (idle)
+  });
+
+  it("flags the self combo-lock at index 6 while a combo is active", () => {
+    const self = ball("sword", { x: 0, y: 0, vx: 0, vy: 0 });
+    const opp = ball("dagger", { x: 0, y: 0, vx: 0, vy: 0 });
+    expect(encodeState(self, opp)[6]).toBe(0);
+    self.comboActive = true;
+    expect(encodeState(self, opp)[6]).toBe(1);
+  });
+
+  it("flags the opponent combo-lock at index 14 while their combo is active", () => {
+    const self = ball("dagger", { x: 0, y: 0, vx: 0, vy: 0 });
+    const opp = ball("sword", { x: 0, y: 0, vx: 0, vy: 0 });
+    expect(encodeState(self, opp)[14]).toBe(0);
+    opp.comboActive = true;
+    expect(encodeState(self, opp)[14]).toBe(1);
   });
 
   it("reports positive closing speed when balls converge", () => {
