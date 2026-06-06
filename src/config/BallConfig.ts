@@ -243,8 +243,8 @@ export const BALL_CONFIGS: Record<BallType, BallConfig> = {
     mass: 4,
     dagger: {
       orbitContactDamage: 2,
-      baseBleedPerTick: 1,
-      bonusBleedPerHit: 0.5,
+      baseBleedPerTick: 0.3,
+      bonusBleedPerHit: 0.2,
       bleedTickInterval: 30, // every 0.5s at 60fps
       bleedDurationTicks: 180, // 3s
       orbitRadius: 34,
