@@ -36,22 +36,19 @@ export interface GameDeps {
   onStateChange?: (state: GameState) => void;
   /**
    * Called once when the match ends (before the auto-clear countdown).
-   * "left" / "right" refers to the ball positions chosen at match start.
+   * "1" / "2" refers to the ball slots chosen at match start.
    */
-  onMatchDone?: (winner: "left" | "right" | "draw") => void;
+  onMatchDone?: (winner: "1" | "2" | "draw") => void;
   /**
    * Called each second of the post-match countdown with the whole seconds
    * remaining before the arena is wiped (5, 4, 3, 2, 1). Not called at 0 —
    * the arena is cleared instead.
    */
   onClearCountdown?: (secondsLeft: number) => void;
-  /** Ball colors [left, right]. */
-  colors?: [number, number];
   /** Source of monotonic time in ms; defaults to `performance.now`. */
   now?: () => number;
 }
 
-const DEFAULT_COLORS: [number, number] = [0x4aa3ff, 0xff5a5a];
 const MS_PER_TICK = 1000 / PHYSICS.tickRate;
 /** Cap fixed steps per frame to avoid a spiral-of-death after tab backgrounding. */
 const MAX_STEPS_PER_FRAME = 5;
@@ -69,7 +66,6 @@ export class Game {
   private readonly deps: GameDeps;
   private readonly getConfig: (type: BallType) => BallConfig;
   private readonly createMatch: MatchFactory;
-  private readonly colors: [number, number];
   private readonly now: () => number;
 
   private _state: GameState = "setup";
@@ -86,7 +82,6 @@ export class Game {
     this.getConfig = deps.getConfig ?? getBallConfig;
     this.createMatch =
       deps.createMatch ?? ((a, b, ca, cb) => new Match(a, b, ca, cb));
-    this.colors = deps.colors ?? DEFAULT_COLORS;
     this.now = deps.now ?? (() => performance.now());
   }
 
@@ -141,8 +136,9 @@ export class Game {
       controllerA,
       controllerB,
     );
-    this.deps.renderer.addBall(this.currentMatch.ballA, this.colors[0]);
-    this.deps.renderer.addBall(this.currentMatch.ballB, this.colors[1]);
+    this.deps.renderer.addBall(this.currentMatch.ballA, configA.color);
+    const colorB = typeA === typeB ? configB.altColor : configB.color;
+    this.deps.renderer.addBall(this.currentMatch.ballB, colorB);
 
     this.accumulator = 0;
     this.last = this.now();
@@ -193,8 +189,8 @@ export class Game {
     if (this.currentMatch.done && !this._matchDoneNotified) {
       this._matchDoneNotified = true;
       const raw = this.currentMatch.winner;
-      const winner: "left" | "right" | "draw" =
-        raw === "a" ? "left" : raw === "b" ? "right" : "draw";
+      const winner: "1" | "2" | "draw" =
+        raw === "a" ? "1" : raw === "b" ? "2" : "draw";
       this.deps.onMatchDone?.(winner);
       this.startClearCountdown();
     }

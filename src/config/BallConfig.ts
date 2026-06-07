@@ -178,6 +178,10 @@ export interface BallConfig {
   readonly maxHealth: number;
   readonly radius: number;
   readonly mass: number;
+  /** Primary color (hex number, e.g. 0x4aa3ff). Used when this ball is alone or is ball 1 in a mirror match. */
+  readonly color: number;
+  /** Alternate color used when two balls of the same type are selected (the second instance). */
+  readonly altColor: number;
   readonly sword?: SwordParams;
   readonly shield?: ShieldParams;
   readonly dagger?: DaggerParams;
@@ -190,6 +194,8 @@ export const BALL_CONFIGS: Record<BallType, BallConfig> = {
     maxHealth: 100,
     radius: 24,
     mass: 5,
+    color: 0x4aa3ff, // blue
+    altColor: 0xe06020, // orange
     sword: {
       passiveContactDamage: 3,
       comboArcDamage: 6,
@@ -219,6 +225,8 @@ export const BALL_CONFIGS: Record<BallType, BallConfig> = {
     maxHealth: 120,
     radius: 26,
     mass: 6,
+    color: 0x55dd88, // green
+    altColor: 0xffcc44, // gold
     shield: {
       baseReduction: 0,
       asymptoticCap: 0.8,
@@ -241,6 +249,8 @@ export const BALL_CONFIGS: Record<BallType, BallConfig> = {
     maxHealth: 90,
     radius: 22,
     mass: 4,
+    color: 0xcc88ff, // purple
+    altColor: 0xff5577, // pink
     dagger: {
       orbitContactDamage: 2,
       baseBleedPerTick: 0.3,

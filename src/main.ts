@@ -15,11 +15,11 @@ import type { BallType } from "./types";
  */
 
 const BALL_TYPES: readonly BallType[] = ["sword", "shield", "dagger"];
-const BALL_COLORS: Record<BallType, string> = {
-  sword: "#4aa3ff",
-  shield: "#55dd88",
-  dagger: "#cc88ff",
-};
+
+/** Convert a hex number color (e.g. 0x4aa3ff) to a CSS string (#4aa3ff). */
+function colorToCSS(c: number): string {
+  return "#" + c.toString(16).padStart(6, "0");
+}
 
 // ---------------------------------------------------------------------------
 // DOM refs (all exist after index.html loads)
@@ -130,44 +130,40 @@ function buildRightPanel(): void {
 }
 
 function createBallStatsCard(
-  side: "left" | "right",
+  slot: "1" | "2",
   ballType: BallType,
   color: string,
 ): HTMLElement {
   const card = document.createElement("div");
   card.className = "ball-stats-card";
-  card.id = `stats-${side}`;
+  card.id = `stats-${slot}`;
   card.innerHTML = `
     <h3 style="color:${color}">
-      ${side === "left" ? "Ball 1" : "Ball 2"}
+      Ball ${slot}
       <span class="ball-tag">${ballType}</span>
     </h3>
-    <div class="health-bar-wrap"><div class="health-bar-fill" id="hbar-${side}" style="background:${color};width:100%"></div></div>
+    <div class="health-bar-wrap"><div class="health-bar-fill" id="hbar-${slot}" style="background:${color};width:100%"></div></div>
     <div class="stat-section">Vitals</div>
-    <div class="stat-row"><span>Health</span><span id="s-hp-${side}">—</span></div>
-    <div class="stat-row"><span>Position</span><span id="s-pos-${side}">—</span></div>
-    <div class="stat-row"><span>Speed</span><span id="s-spd-${side}">—</span></div>
-    <div class="stat-row"><span>Ability CD</span><span id="s-cd-${side}">—</span></div>
+    <div class="stat-row"><span>Health</span><span id="s-hp-${slot}">—</span></div>
+    <div class="stat-row"><span>Position</span><span id="s-pos-${slot}">—</span></div>
+    <div class="stat-row"><span>Speed</span><span id="s-spd-${slot}">—</span></div>
+    <div class="stat-row"><span>Ability CD</span><span id="s-cd-${slot}">—</span></div>
     <div class="stat-section">Bonuses</div>
-    <div id="s-bonus-${side}"></div>
+    <div id="s-bonus-${slot}"></div>
     <div class="stat-section">Status</div>
-    <div id="s-status-${side}"></div>
+    <div id="s-status-${slot}"></div>
   `;
   return card;
 }
 
-function updateBallStats(
-  side: "left" | "right",
-  ball: Ball,
-  maxHealth: number,
-): void {
-  const hp = document.getElementById(`s-hp-${side}`);
-  const pos = document.getElementById(`s-pos-${side}`);
-  const spd = document.getElementById(`s-spd-${side}`);
-  const cd = document.getElementById(`s-cd-${side}`);
-  const bonus = document.getElementById(`s-bonus-${side}`);
-  const status = document.getElementById(`s-status-${side}`);
-  const hbar = document.getElementById(`hbar-${side}`) as HTMLElement | null;
+function updateBallStats(slot: "1" | "2", ball: Ball, maxHealth: number): void {
+  const hp = document.getElementById(`s-hp-${slot}`);
+  const pos = document.getElementById(`s-pos-${slot}`);
+  const spd = document.getElementById(`s-spd-${slot}`);
+  const cd = document.getElementById(`s-cd-${slot}`);
+  const bonus = document.getElementById(`s-bonus-${slot}`);
+  const status = document.getElementById(`s-status-${slot}`);
+  const hbar = document.getElementById(`hbar-${slot}`) as HTMLElement | null;
   if (!hp || !pos || !spd || !cd || !bonus || !status || !hbar) return;
 
   const frac = Math.max(0, ball.health / maxHealth);
@@ -274,7 +270,7 @@ async function loadBallDetails(
   const cfg = BALL_CONFIGS[type];
   const dqnCfg = DQN;
 
-  let html = `<h3 style="color:${BALL_COLORS[type]}">${type[0].toUpperCase() + type.slice(1)}</h3>`;
+  let html = `<h3 style="color:${colorToCSS(BALL_CONFIGS[type].color)}">${type[0].toUpperCase() + type.slice(1)}</h3>`;
 
   // Ball stats
   html += `<div class="info-section-title">Ball</div>`;
@@ -419,8 +415,8 @@ async function main(): Promise<void> {
     renderer.resize(w, h);
   }
 
-  let currentLeftType: BallType = leftSelect.value as BallType;
-  let currentRightType: BallType = rightSelect.value as BallType;
+  let currentBall1Type: BallType = leftSelect.value as BallType;
+  let currentBall2Type: BallType = rightSelect.value as BallType;
 
   const game = new Game({
     renderer,
@@ -435,21 +431,19 @@ async function main(): Promise<void> {
         // Build stats cards for current match
         const placeholder = document.getElementById("stats-placeholder");
         placeholder?.remove();
-        currentLeftType = leftSelect.value as BallType;
-        currentRightType = rightSelect.value as BallType;
-        rightPanel.appendChild(
-          createBallStatsCard(
-            "left",
-            currentLeftType,
-            BALL_COLORS[currentLeftType],
-          ),
+        currentBall1Type = leftSelect.value as BallType;
+        currentBall2Type = rightSelect.value as BallType;
+        const cfg1 = BALL_CONFIGS[currentBall1Type];
+        const cfg2 = BALL_CONFIGS[currentBall2Type];
+        const color1 = colorToCSS(cfg1.color);
+        const color2 = colorToCSS(
+          currentBall1Type === currentBall2Type ? cfg2.altColor : cfg2.color,
         );
         rightPanel.appendChild(
-          createBallStatsCard(
-            "right",
-            currentRightType,
-            BALL_COLORS[currentRightType],
-          ),
+          createBallStatsCard("1", currentBall1Type, color1),
+        );
+        rightPanel.appendChild(
+          createBallStatsCard("2", currentBall2Type, color2),
         );
       }
     },
@@ -458,7 +452,7 @@ async function main(): Promise<void> {
         winnerTitleEl.textContent = "Draw!";
         winnerSubEl.textContent = "Both balls survived… or neither did.";
       } else {
-        const type = winner === "left" ? currentLeftType : currentRightType;
+        const type = winner === "1" ? currentBall1Type : currentBall2Type;
         const name = type[0].toUpperCase() + type.slice(1);
         winnerTitleEl.textContent = `${name} Wins!`;
       }
@@ -492,8 +486,8 @@ async function main(): Promise<void> {
     // Update live stats if a match is active.
     if (game.match) {
       const { ballA, ballB } = game.match;
-      updateBallStats("left", ballA, ballA.config.maxHealth);
-      updateBallStats("right", ballB, ballB.config.maxHealth);
+      updateBallStats("1", ballA, ballA.config.maxHealth);
+      updateBallStats("2", ballB, ballB.config.maxHealth);
     }
   });
 }
