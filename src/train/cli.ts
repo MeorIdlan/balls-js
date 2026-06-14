@@ -4,6 +4,7 @@ import type { BallType } from "../types";
 import { existsSync } from "node:fs";
 import { selfPlay } from "./selfPlay";
 import { crossPlay } from "./crossPlay";
+import { initLogger, log } from "./logger";
 
 /**
  * Headless training CLI entry. Always runs when invoked (it is only ever used as
@@ -23,19 +24,29 @@ const ALL_TYPES: BallType[] = ["sword", "shield", "dagger"];
 
 const mode = process.argv[2] ?? "self";
 
+const logFile = initLogger(`cli-${mode}`);
+log(`Training CLI started. Mode="${mode}" logFile="${logFile}"`);
+log(`Node ${process.version} pid=${process.pid}`);
+log(`argv: ${process.argv.slice(2).join(" ")}`);
+
 if (mode === "cross") {
   const episodes = Number(process.argv[3] ?? 2000);
-  console.log(`Cross-play: ${episodes} episodes per matchup`);
-  const selfPlayDir = (t: BallType) => `./weights/${t}-agent-v1`;
+  log(`Cross-play: ${episodes} episodes per matchup`);
   await crossPlay(
     episodes,
-    // Warm-start from Stage 1 weights when they exist, else start fresh.
-    (t) =>
-      existsSync(`${selfPlayDir(t)}/model.json`) ? selfPlayDir(t) : undefined,
+    // Warm-start priority: v2 checkpoint (partial previous run) → v1 self-play → scratch.
+    (t) => {
+      if (existsSync(`./weights/${t}-agent-v2/model.json`)) {
+        log(`[crossPlay] resuming ${t} from v2 checkpoint`);
+        return `./weights/${t}-agent-v2`;
+      }
+      if (existsSync(`./weights/${t}-agent-v1/model.json`)) return `./weights/${t}-agent-v1`;
+      return undefined;
+    },
     (t) => `./weights/${t}-agent-v2`,
     (t) => `./public/weights/${t}-agent-v2`,
   );
-  console.log("Cross-play complete. Saved weights/<type>-agent-v2");
+  log("Cross-play complete. Saved weights/<type>-agent-v2");
 } else {
   // self-play (the default). `mode` doubles as the ball type for convenience:
   //   npm run train -- sword 2000   OR   npm run train -- self sword 2000
@@ -45,13 +56,15 @@ if (mode === "cross") {
   );
   const targets = typeArg === "all" ? ALL_TYPES : [typeArg as BallType];
   for (const t of targets) {
-    console.log(`Self-play: training ${t} for ${episodes} episodes...`);
+    log(`Self-play: training ${t} for ${episodes} episodes...`);
     await selfPlay(
       t,
       episodes,
       `./weights/${t}-agent-v1`,
       `./public/weights/${t}-agent-v1`,
     );
-    console.log(`Saved weights/${t}-agent-v1`);
+    log(`Saved weights/${t}-agent-v1`);
   }
 }
+
+log("CLI done.");

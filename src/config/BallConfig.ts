@@ -297,6 +297,22 @@ export const DQN = {
   epsilonDecayEpisodes: 8_000,
 } as const;
 
+/** Headless training-loop tunables (see specs/dqn.md). */
+export const TRAIN = {
+  /** Take a gradient step every N ticks rather than every tick. */
+  trainEveryTicks: 4,
+  /** Hard cap on ticks per episode (30s at 60 ticks/s) to bound stalemates. */
+  maxTicksPerEpisode: 1_800,
+  /** End an episode early if neither ball deals damage for this many ticks. */
+  stalemateTicks: 600,
+  /** Run a greedy eval every N episodes during self/cross play. */
+  evalInterval: 500,
+  /** Number of greedy matches per eval. */
+  evalMatches: 30,
+  /** Use Double DQN target computation (online picks, target evaluates). */
+  useDoubleDQN: true,
+} as const;
+
 /** Terminal rewards shared by all ball types. */
 export const TERMINAL_REWARD = {
   win: 10.0,

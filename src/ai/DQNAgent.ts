@@ -1,6 +1,6 @@
 import * as tf from "@tensorflow/tfjs";
 import type { BallConfig } from "../config/BallConfig";
-import { DQN } from "../config/BallConfig";
+import { DQN, TRAIN } from "../config/BallConfig";
 import type { StateVector } from "../types";
 import { ReplayBuffer } from "./ReplayBuffer";
 import { validActionIndices } from "./ActionMask";
@@ -48,7 +48,11 @@ export class DQNAgent {
 
   /** Copy online weights into the target network. */
   syncTarget(): void {
-    this.target.setWeights(this.online.getWeights().map((w) => w.clone()));
+    // Clone, set, then dispose — setWeights() reads the tensor values but does
+    // not take ownership, so the clones would otherwise leak indefinitely.
+    const clones = this.online.getWeights().map((w) => w.clone());
+    this.target.setWeights(clones);
+    clones.forEach((w) => w.dispose());
   }
 
   /** Raw Q-values for a single state (synchronous). */
@@ -87,8 +91,9 @@ export class DQNAgent {
     reward: number,
     nextState: StateVector,
     done: boolean,
+    nextMask?: boolean[],
   ): void {
-    this.buffer.add({ state, action, reward, nextState, done });
+    this.buffer.add({ state, action, reward, nextState, done, nextMask });
   }
 
   get bufferSize(): number {
@@ -101,45 +106,77 @@ export class DQNAgent {
 
   /**
    * One training step on a random minibatch. No-op until the buffer has the
-   * minimum fill. Computes Bellman targets with the TARGET network, fits the
-   * online network, and periodically syncs the target network.
+   * minimum fill. Bellman targets are computed entirely in-graph (no host
+   * round-trips): Double DQN — the ONLINE net picks the next action, the TARGET
+   * net evaluates it. Invalid next actions are masked out before the argmax.
+   * The online net is fit with `trainOnBatch`, and the target net is synced
+   * periodically.
    */
   async train(): Promise<number | null> {
     if (!this.buffer.canSample()) return null;
     const batch = this.buffer.sample(DQN.batchSize);
+    const A = this.config.actionSpaceSize;
 
-    const states = batch.map((e) => e.state as number[]);
-    const nextStates = batch.map((e) => e.nextState as number[]);
+    const stateTensor = tf.tensor2d(batch.map((e) => e.state as number[]));
+    // Build the masked target Q-matrix in-graph; keep it for trainOnBatch.
+    const targetTensor = tf.tidy(() => {
+      const nextTensor = tf.tensor2d(batch.map((e) => e.nextState as number[]));
+      const rewards = tf.tensor1d(batch.map((e) => e.reward));
+      const notDone = tf.tensor1d(batch.map((e) => (e.done ? 0 : 1)));
+      const actions = tf.tensor1d(
+        batch.map((e) => e.action),
+        "int32",
+      );
+      // nextMask: 1 for valid next actions, 0 for invalid (default all valid).
+      const nextMask = tf.tensor2d(
+        batch.map((e) =>
+          e.nextMask
+            ? e.nextMask.map((v) => (v ? 1 : 0))
+            : new Array<number>(A).fill(1),
+        ),
+      );
 
-    const loss = await tf.tidy(() => {
-      const stateTensor = tf.tensor2d(states);
-      const nextTensor = tf.tensor2d(nextStates);
+      const currentQ = this.online.predict(stateTensor) as tf.Tensor2D;
+      const qNextTarget = this.target.predict(nextTensor) as tf.Tensor2D;
 
-      const currentQ = (this.online.predict(stateTensor) as tf.Tensor).arraySync() as number[][];
-      const nextQ = (this.target.predict(nextTensor) as tf.Tensor).arraySync() as number[][];
-
-      for (let i = 0; i < batch.length; i++) {
-        const e = batch[i];
-        let updated = e.reward;
-        if (!e.done) updated += DQN.gamma * Math.max(...nextQ[i]);
-        currentQ[i][e.action] = updated;
+      // Double DQN: action chosen by the online net (masked), evaluated by target.
+      let nextSelector: tf.Tensor2D;
+      if (TRAIN.useDoubleDQN) {
+        nextSelector = this.online.predict(nextTensor) as tf.Tensor2D;
+      } else {
+        nextSelector = qNextTarget;
       }
+      // Mask invalid next actions to -Infinity before the argmax.
+      const neg = tf.scalar(-1e9);
+      const maskedSelector = tf.where(
+        nextMask.cast("bool"),
+        nextSelector,
+        tf.onesLike(nextSelector).mul(neg),
+      );
+      const bestNext = maskedSelector.argMax(1); // [B]
+      const bestOneHot = tf.oneHot(bestNext, A); // [B, A]
+      const nextVal = qNextTarget.mul(bestOneHot).sum(1); // [B]
 
-      const targetTensor = tf.tensor2d(currentQ);
-      return { stateTensor, targetTensor };
-    }) as unknown as { stateTensor: tf.Tensor2D; targetTensor: tf.Tensor2D };
+      const targetVal = rewards.add(
+        nextVal.mul(tf.scalar(DQN.gamma)).mul(notDone),
+      ); // [B]
 
-    const history = await this.online.fit(loss.stateTensor, loss.targetTensor, {
-      epochs: 1,
-      verbose: 0,
+      // Write targetVal only into the taken-action column; keep others as-is
+      // so their squared error is zero.
+      const actionOneHot = tf.oneHot(actions, A); // [B, A]
+      return currentQ
+        .mul(tf.scalar(1).sub(actionOneHot))
+        .add(actionOneHot.mul(targetVal.expandDims(1))) as tf.Tensor2D;
     });
-    loss.stateTensor.dispose();
-    loss.targetTensor.dispose();
+
+    const result = await this.online.trainOnBatch(stateTensor, targetTensor);
+    stateTensor.dispose();
+    targetTensor.dispose();
 
     this.trainStep += 1;
     if (this.trainStep % DQN.targetSyncInterval === 0) this.syncTarget();
 
-    return history.history.loss[0] as number;
+    return Array.isArray(result) ? (result[0] as number) : (result as number);
   }
 
   async save(dest: string | tf.io.IOHandler): Promise<void> {

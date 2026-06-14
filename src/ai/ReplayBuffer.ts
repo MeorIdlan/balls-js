@@ -7,6 +7,13 @@ export interface Experience {
   reward: number;
   nextState: StateVector;
   done: boolean;
+  /**
+   * Valid-action mask for `nextState`. Used to exclude invalid next actions
+   * from the Bellman target's argmax/max. Self's mode (e.g. shield-special) is
+   * not encoded in the state vector, so the mask cannot be reconstructed from
+   * `nextState` and must be stored here. Omitted = all actions valid.
+   */
+  nextMask?: boolean[];
 }
 
 /**

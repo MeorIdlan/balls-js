@@ -55,4 +55,18 @@ describe("DQNAgent", () => {
     expect(Number.isFinite(loss!)).toBe(true);
     agent.dispose();
   });
+
+  it("trains to a finite loss with a next-state mask supplied", async () => {
+    const buffer = new ReplayBuffer(500, 64);
+    const cfg = getBallConfig("shield");
+    const agent = new DQNAgent(cfg, buffer);
+    const specialMask = actionMask(cfg, true); // 2..9 valid
+    for (let i = 0; i < 64; i++) {
+      agent.remember(state(), 2, 0.5, state(), false, specialMask);
+    }
+    const loss = await agent.train();
+    expect(loss).not.toBeNull();
+    expect(Number.isFinite(loss!)).toBe(true);
+    agent.dispose();
+  });
 });

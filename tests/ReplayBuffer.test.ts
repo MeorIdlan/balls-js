@@ -38,4 +38,11 @@ describe("ReplayBuffer", () => {
       expect(e.action).toBeLessThan(50);
     }
   });
+
+  it("round-trips an optional next-state mask", () => {
+    const buf = new ReplayBuffer(10, 1);
+    const mask = [true, false, true];
+    buf.add({ ...exp(0), nextMask: mask });
+    expect(buf.sample(1)[0].nextMask).toEqual(mask);
+  });
 });

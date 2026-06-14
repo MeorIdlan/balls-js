@@ -119,31 +119,53 @@ Training runs the **same game loop with no renderer**, as fast as the CPU
 allows. **Training only ever happens headless — the live game never trains.**
 
 ```bash
-# Self-play (Stage 1): a ball type vs. a copy of itself.
+# Full pipeline (recommended): self-play → cross-play → self-play fine-tune.
+npm run train:full               # 2000 episodes per stage, all ball types
+npm run train:full -- 1000       # 1000 episodes per stage
+npm run train:full -- 2000 500   # 2000 self-play episodes, 500 cross-play per matchup
+
+# Train a single ball type through the full pipeline.
+# Stage 1: sword vs sword  →  Stage 2: sword vs others  →  Stage 3: sword vs sword
+npm run train:full -- --ball sword
+npm run train:full -- 2000 1000 --ball sword   # with custom episode counts
+
+# Self-play (Stage 1) only: a ball type vs. a copy of itself.
 npm run train -- sword 2000      # ball type, episodes
 npm run train -- all 2000        # train sword, shield and dagger in turn
 
-# Cross-play (Stage 2): every matchup, starting from Stage 1 weights.
+# Cross-play (Stage 2) only: every matchup, starting from Stage 1 weights.
 npm run train -- cross 2000      # episodes per matchup
 ```
 
-`npm run train` invokes [`src/train/cli.ts`](./src/train/cli.ts) via `vite-node`,
-which dispatches to self-play or cross-play. Weights are saved to
-`weights/<type>-agent-v{1,2}/` and also copied to `public/weights/` so the live
-game can fetch them without a rebuild.
+`npm run train:full` runs the complete three-stage pipeline via
+[`src/train/fullPipeline.ts`](./src/train/fullPipeline.ts):
+
+| Stage | Script | Output |
+|---|---|---|
+| 1 — Self-play | `selfPlay.ts` | `weights/<type>-agent-v1` |
+| 2 — Cross-play | `crossPlay.ts` | `weights/<type>-agent-v2` |
+| 3 — Fine-tune | `selfPlay.ts` (warm-start from v2) | `weights/<type>-agent-v3` |
+
+`npm run train` invokes [`src/train/cli.ts`](./src/train/cli.ts) for running
+stages individually. Weights are saved to `weights/<type>-agent-v{1,2,3}/` and
+also copied to `public/weights/` so the live game can fetch them without a rebuild.
 
 After each training run a `metadata.json` sidecar is written alongside the
 weights containing `{ trained, episodes, steps, finalEpsilon, stage, type }`.
 The Training Details panel in the UI reads this file.
 
-The training pipeline (see [`specs/dqn.md`](./specs/dqn.md)):
+**Crash recovery:** cross-play checkpoints all agents after every matchup and
+writes `weights/crossplay-v2-progress.json` tracking how many matchups have
+completed. If the process is killed mid-run, restart `npm run train:full` (or
+`train:full -- --ball <type>`) — it loads the v2 checkpoint weights and skips
+already-finished matchups automatically. Only the in-progress matchup is replayed
+from episode 0. The progress file is deleted when all matchups finish cleanly.
 
-- **Stage 1 — Self-play:** [`src/train/selfPlay.ts`](./src/train/selfPlay.ts) —
-  build ability competency vs. a mirror.
-- **Stage 2 — Cross-play:** [`src/train/crossPlay.ts`](./src/train/crossPlay.ts)
-  — load Stage 1 weights, then train every matchup
-  (Sword/Shield/Dagger combinations) to learn matchup-specific timing.
-- The shared loop lives in [`src/train/headless.ts`](./src/train/headless.ts).
+**Training logs** are written to `./logs/<tag>-<timestamp>.log` and survive a
+WSL session disconnect. Check the log file to see exactly which episode and
+matchup was running when a crash occurred.
+
+The shared loop lives in [`src/train/headless.ts`](./src/train/headless.ts).
 
 ### Wipe trained weights
 
@@ -207,9 +229,11 @@ src/
     BleedView.ts        — bleed particle/indicator rendering
   train/
     cli.ts              — `npm run train` entry (dispatches self/cross-play)
+    fullPipeline.ts     — `npm run train:full` entry (self-play → cross-play → fine-tune)
     headless.ts         — headless training loop (no renderer)
-    selfPlay.ts         — Stage 1 (self-play)
-    crossPlay.ts        — Stage 2 (cross-play)
+    selfPlay.ts         — Stage 1 + Stage 3 (self-play, supports warm-start loadDir)
+    crossPlay.ts        — Stage 2 (cross-play, checkpoints after each matchup)
+    logger.ts           — timestamped logger: console + ./logs/<tag>-<ts>.log
     nodeFileIO.ts       — dependency-free fs save/load for TF.js weights + metadata
     epsilon.ts          — epsilon-greedy decay schedule
     wipeWeights.ts      — `npm run wipe-weights` script
@@ -238,15 +262,17 @@ public/
 
 ## Scripts reference
 
-| Script               | Description                             |
-| -------------------- | --------------------------------------- |
-| `npm run dev`        | Start the Vite dev server (live game)   |
-| `npm run build`      | Typecheck + production build to `dist/` |
-| `npm run preview`    | Serve the production build              |
-| `npm test`           | Run the Vitest suite once               |
-| `npm run test:watch` | Run Vitest in watch mode                |
-| `npm run typecheck`  | `tsc --noEmit` type checking            |
-| `npm run train`      | Headless self-play training (see above) |
+| Script                     | Description                                          |
+| -------------------------- | ---------------------------------------------------- |
+| `npm run dev`              | Start the Vite dev server (live game)                |
+| `npm run build`            | Typecheck + production build to `dist/`              |
+| `npm run preview`          | Serve the production build                           |
+| `npm test`                 | Run the Vitest suite once                            |
+| `npm run test:watch`       | Run Vitest in watch mode                             |
+| `npm run typecheck`        | `tsc --noEmit` type checking                         |
+| `npm run train:full`       | Full pipeline: self-play → cross-play → fine-tune    |
+| `npm run train`            | Run a single training stage (see above)              |
+| `npm run wipe-weights`     | Delete trained weights to start from scratch         |
 
 ---
 

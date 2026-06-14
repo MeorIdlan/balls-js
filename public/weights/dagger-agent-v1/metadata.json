@@ -1,0 +1,8 @@
+{
+  "trained": "2026-06-13T09:57:19.599Z",
+  "episodes": 2000,
+  "steps": 552549,
+  "finalEpsilon": 0.76261875,
+  "stage": "self-play",
+  "type": "dagger"
+}

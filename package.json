@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "train": "vite-node src/train/cli.ts",
+    "train": "NODE_OPTIONS=\"--max-old-space-size=4096 --expose-gc\" vite-node src/train/cli.ts",
+    "train:full": "NODE_OPTIONS=\"--max-old-space-size=4096 --expose-gc\" vite-node src/train/fullPipeline.ts",
     "wipe-weights": "vite-node src/train/wipeWeights.ts"
   },
   "devDependencies": {
