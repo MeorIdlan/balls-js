@@ -1,12 +1,9 @@
 # Ball Battle
 
 A 2D browser-based arena fighting game where two balls fight until one is
-destroyed. The twist: **balls never control their own movement.** They receive a
-random initial velocity at spawn and are then entirely subject to physics —
-gravity, ball-to-ball collision, and arena boundary bouncing. The only decision a
-ball (or its AI) ever makes is **when and where to use its ability.**
-
-Strategy is purely about ability timing; positioning is emergent from physics.
+destroyed. The twist: They receive a random initial velocity at spawn and
+are then entirely subject to physics — gravity, ball-to-ball collision, and arena boundary bouncing.
+The only decision a ball (or its AI) ever makes is **when and where to use its ability.**
 
 See [`specs/`](./specs) for the full design: [`start.md`](./specs/start.md)
 (game + architecture), [`dqn.md`](./specs/dqn.md) (AI), and
@@ -140,11 +137,11 @@ npm run train -- cross 2000      # episodes per matchup
 `npm run train:full` runs the complete three-stage pipeline via
 [`src/train/fullPipeline.ts`](./src/train/fullPipeline.ts):
 
-| Stage | Script | Output |
-|---|---|---|
-| 1 — Self-play | `selfPlay.ts` | `weights/<type>-agent-v1` |
-| 2 — Cross-play | `crossPlay.ts` | `weights/<type>-agent-v2` |
-| 3 — Fine-tune | `selfPlay.ts` (warm-start from v2) | `weights/<type>-agent-v3` |
+| Stage          | Script                             | Output                    |
+| -------------- | ---------------------------------- | ------------------------- |
+| 1 — Self-play  | `selfPlay.ts`                      | `weights/<type>-agent-v1` |
+| 2 — Cross-play | `crossPlay.ts`                     | `weights/<type>-agent-v2` |
+| 3 — Fine-tune  | `selfPlay.ts` (warm-start from v2) | `weights/<type>-agent-v3` |
 
 `npm run train` invokes [`src/train/cli.ts`](./src/train/cli.ts) for running
 stages individually. Weights are saved to `weights/<type>-agent-v{1,2,3}/` and
@@ -262,17 +259,17 @@ public/
 
 ## Scripts reference
 
-| Script                     | Description                                          |
-| -------------------------- | ---------------------------------------------------- |
-| `npm run dev`              | Start the Vite dev server (live game)                |
-| `npm run build`            | Typecheck + production build to `dist/`              |
-| `npm run preview`          | Serve the production build                           |
-| `npm test`                 | Run the Vitest suite once                            |
-| `npm run test:watch`       | Run Vitest in watch mode                             |
-| `npm run typecheck`        | `tsc --noEmit` type checking                         |
-| `npm run train:full`       | Full pipeline: self-play → cross-play → fine-tune    |
-| `npm run train`            | Run a single training stage (see above)              |
-| `npm run wipe-weights`     | Delete trained weights to start from scratch         |
+| Script                 | Description                                       |
+| ---------------------- | ------------------------------------------------- |
+| `npm run dev`          | Start the Vite dev server (live game)             |
+| `npm run build`        | Typecheck + production build to `dist/`           |
+| `npm run preview`      | Serve the production build                        |
+| `npm test`             | Run the Vitest suite once                         |
+| `npm run test:watch`   | Run Vitest in watch mode                          |
+| `npm run typecheck`    | `tsc --noEmit` type checking                      |
+| `npm run train:full`   | Full pipeline: self-play → cross-play → fine-tune |
+| `npm run train`        | Run a single training stage (see above)           |
+| `npm run wipe-weights` | Delete trained weights to start from scratch      |
 
 ---
 
