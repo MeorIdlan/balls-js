@@ -64,10 +64,12 @@ WebGL-capable browser.
 
 The UI is a single responsive screen:
 
-- **Left panel** — select a ball type for each slot (Sword / Shield / Dagger,
-  duplicates allowed), then click **Start Match**. Click **Stop Match** to clear
-  the arena at any time. Expand **Training Details** to inspect the architecture,
-  hyperparameters, and training metadata for each ball's loaded weights.
+- **Left panel** — select a ball type for each slot (Sword / Shield / Dagger /
+  Dummy, duplicates allowed), then click **Start Match**. When **Dummy** is
+  selected a second dropdown appears to choose its movement mode (Static center,
+  Circle orbit, Free float). Click **Stop Match** to clear the arena at any time.
+  Expand **Training Details** to inspect the architecture, hyperparameters, and
+  training metadata for each ball's loaded weights.
 - **Centre** — the arena. The Pixi canvas scales uniformly to fill the available
   space at any window size. Weapon hitboxes are rendered for each ball type:
   sword arc/thrust flash on combo fire, dagger orbit rectangles and a thrown-fan
@@ -115,37 +117,65 @@ npx vitest run tests/Match.test.ts
 Training runs the **same game loop with no renderer**, as fast as the CPU
 allows. **Training only ever happens headless — the live game never trains.**
 
+The pipeline is a two-stage curriculum:
+
+1. **Dummy training (Stage 1 → v1)** — each ball trains against an immortal
+   sponge dummy instead of a live opponent. The dummy absorbs hits like a kendo
+   straw dummy: 99 999 HP, can't die, and the learner is clamped to ≥ 1 HP so
+   it can't die either. This lets the ball build dense offensive Q-values
+   (ability hits, damage dealt, bleed stacks) without episodes being cut short
+   by death. A small contact-damage penalty teaches the learner it isn't
+   immortal, ready for cross-play.
+2. **Cross-play (Stage 2 → v2)** — each ball type trains against all others in
+   rotation, warm-starting from the v1 dummy weights.
+
 ```bash
-# Full pipeline (recommended): self-play → cross-play → self-play fine-tune.
-npm run train:full               # 2000 episodes per stage, all ball types
+# Full pipeline (recommended): dummy training → cross-play, all ball types.
+npm run train:full               # 2000 episodes per stage
 npm run train:full -- 1000       # 1000 episodes per stage
-npm run train:full -- 2000 500   # 2000 self-play episodes, 500 cross-play per matchup
+npm run train:full -- 2000 500   # 2000 dummy episodes, 500 cross-play per matchup
 
 # Train a single ball type through the full pipeline.
-# Stage 1: sword vs sword  →  Stage 2: sword vs others  →  Stage 3: sword vs sword
 npm run train:full -- --ball sword
 npm run train:full -- 2000 1000 --ball sword   # with custom episode counts
 
-# Self-play (Stage 1) only: a ball type vs. a copy of itself.
-npm run train -- sword 2000      # ball type, episodes
-npm run train -- all 2000        # train sword, shield and dagger in turn
+# Dummy training (Stage 1) only — ball vs immortal sponge dummy.
+npm run train -- sword 2000           # default: mixed mode (static → circle → free)
+npm run train -- sword 2000 circle    # fix the dummy movement mode
+npm run train -- sword 2000 static
+npm run train -- sword 2000 free
+npm run train -- all 2000             # train sword, shield and dagger in turn
 
-# Cross-play (Stage 2) only: every matchup, starting from Stage 1 weights.
+# Cross-play (Stage 2) only — starts from v1 dummy weights.
 npm run train -- cross 2000      # episodes per matchup
 ```
 
-`npm run train:full` runs the complete three-stage pipeline via
+`npm run train:full` runs the complete two-stage pipeline via
 [`src/train/fullPipeline.ts`](./src/train/fullPipeline.ts):
 
-| Stage          | Script                             | Output                    |
-| -------------- | ---------------------------------- | ------------------------- |
-| 1 — Self-play  | `selfPlay.ts`                      | `weights/<type>-agent-v1` |
-| 2 — Cross-play | `crossPlay.ts`                     | `weights/<type>-agent-v2` |
-| 3 — Fine-tune  | `selfPlay.ts` (warm-start from v2) | `weights/<type>-agent-v3` |
+| Stage               | Script              | Output                    |
+| ------------------- | ------------------- | ------------------------- |
+| 1 — Dummy training  | `dummyTraining.ts`  | `weights/<type>-agent-v1` |
+| 2 — Cross-play      | `crossPlay.ts`      | `weights/<type>-agent-v2` |
 
 `npm run train` invokes [`src/train/cli.ts`](./src/train/cli.ts) for running
-stages individually. Weights are saved to `weights/<type>-agent-v{1,2,3}/` and
+stages individually. Weights are saved to `weights/<type>-agent-v{1,2}/` and
 also copied to `public/weights/` so the live game can fetch them without a rebuild.
+
+### Dummy movement modes
+
+The Stage 1 dummy has three movement modes, each stressing different targeting
+behaviours in the learner:
+
+| Mode     | Behaviour                                                         |
+| -------- | ----------------------------------------------------------------- |
+| `static` | Pinned to the arena centre — fixed target, tests pure aim        |
+| `circle` | Orbits the centre at a configurable radius and angular speed      |
+| `free`   | Dynamic body with reduced gravity (25%) — stays airborne longer   |
+
+Default (`mixed`): the episode budget is split evenly across all three modes in
+sequence on the same persisted agent, so v1 generalises across all patterns.
+Pass a specific mode to fix it for experimentation.
 
 After each training run a `metadata.json` sidecar is written alongside the
 weights containing `{ trained, episodes, steps, finalEpsilon, stage, type }`.
@@ -171,8 +201,8 @@ npm run wipe-weights               # wipe all ball types
 npm run wipe-weights -- --ball sword   # wipe a single type
 ```
 
-Removes matching directories from both `weights/` and `public/weights/` (v1 and
-v2 stages). Use before a full retrain to start from scratch.
+Removes matching directories from both `weights/` and `public/weights/` (v1
+and v2). Use before a full retrain to start from scratch.
 
 ### Using trained weights in the live game
 
@@ -225,11 +255,11 @@ src/
     BallView.ts         — ball sprite + weapon hitbox overlays (sword arc, dagger orbit/throw)
     BleedView.ts        — bleed particle/indicator rendering
   train/
-    cli.ts              — `npm run train` entry (dispatches self/cross-play)
-    fullPipeline.ts     — `npm run train:full` entry (self-play → cross-play → fine-tune)
-    headless.ts         — headless training loop (no renderer)
-    selfPlay.ts         — Stage 1 + Stage 3 (self-play, supports warm-start loadDir)
-    crossPlay.ts        — Stage 2 (cross-play, checkpoints after each matchup)
+    cli.ts              — `npm run train` entry (dispatches dummy/cross-play)
+    fullPipeline.ts     — `npm run train:full` entry (dummy training → cross-play)
+    headless.ts         — shared headless training loop (no renderer)
+    dummyTraining.ts    — Stage 1: learner vs immortal dummy (mixed/fixed mode)
+    crossPlay.ts        — Stage 2: cross-play, checkpoints after each matchup
     logger.ts           — timestamped logger: console + ./logs/<tag>-<ts>.log
     nodeFileIO.ts       — dependency-free fs save/load for TF.js weights + metadata
     epsilon.ts          — epsilon-greedy decay schedule
@@ -267,7 +297,7 @@ public/
 | `npm test`             | Run the Vitest suite once                         |
 | `npm run test:watch`   | Run Vitest in watch mode                          |
 | `npm run typecheck`    | `tsc --noEmit` type checking                      |
-| `npm run train:full`   | Full pipeline: self-play → cross-play → fine-tune |
+| `npm run train:full`   | Full pipeline: dummy training → cross-play        |
 | `npm run train`        | Run a single training stage (see above)           |
 | `npm run wipe-weights` | Delete trained weights to start from scratch      |
 

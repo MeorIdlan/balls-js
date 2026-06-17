@@ -25,4 +25,10 @@ export interface BallController {
    * `DQNController`'s TF.js models) release them here when the match ends.
    */
   dispose?(): void;
+
+  /**
+   * Returns the Q-values and chosen action from the most recent getAction() call,
+   * or null if unavailable (e.g. scripted controller, or before first action).
+   */
+  getLastQValues?(): { qValues: number[]; chosenAction: number } | null;
 }

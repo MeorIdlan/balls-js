@@ -1,5 +1,7 @@
 import type { BallConfig, SwordParams } from "../config/BallConfig";
-import { ARENA } from "../config/BallConfig";
+import { ARENA, DUMMY } from "../config/BallConfig";
+
+const ARENA_CENTER = { x: ARENA.width / 2, y: ARENA.height / 2 } as const;
 import { Ball } from "./Ball";
 import type { ComboPhase } from "./Ball";
 import { Physics } from "./Physics";
@@ -85,22 +87,24 @@ export class Match {
     configB: BallConfig,
     controllerA: BallController,
     controllerB: BallController,
-    physics: Physics = new Physics(),
+    physics?: Physics,
   ) {
-    this.physics = physics;
+    const hasDummy = !!(configA.dummy || configB.dummy);
+    this.physics = physics ?? new Physics({ rescueStuckBalls: hasDummy });
     this.controllerA = controllerA;
     this.controllerB = controllerB;
     this.ballA = new Ball(configA, { x: 0, y: 0, vx: 0, vy: 0 });
     this.ballB = new Ball(configB, { x: 0, y: 0, vx: 0, vy: 0 });
     this.physics.addBall(this.ballA, SPAWN_POINTS.a);
-    this.physics.addBall(this.ballB, SPAWN_POINTS.b);
+    // Dummies spawn at arena center; Physics handles mode-specific positioning.
+    this.physics.addBall(this.ballB, configB.dummy ? ARENA_CENTER : SPAWN_POINTS.b);
   }
 
   reset(): void {
     this.ballA.resetForMatch();
     this.ballB.resetForMatch();
     this.physics.respawn(this.ballA, SPAWN_POINTS.a);
-    this.physics.respawn(this.ballB, SPAWN_POINTS.b);
+    this.physics.respawn(this.ballB, this.ballB.config.dummy ? ARENA_CENTER : SPAWN_POINTS.b);
     this._tickCount = 0;
     this.done = false;
     this.thrownDaggers = [];
@@ -205,7 +209,7 @@ export class Match {
       case "noop":
         return;
       case "combo":
-        this.startCombo(self, decoded.angle, selfEv);
+        this.startCombo(self, decoded.angle, opp, selfEv);
         return;
       case "activateSpecial":
         if (canFire(self.ability1CooldownTicks)) {
@@ -300,11 +304,16 @@ export class Match {
   }
 
   /** Initiate a combo aimed at `angle` if the ability is ready. */
-  private startCombo(self: Ball, angle: number, selfEv: TickEvents): void {
+  private startCombo(self: Ball, angle: number, opp: Ball, selfEv: TickEvents): void {
     const sw = self.config.sword!;
     if (!canFire(self.ability1CooldownTicks)) {
       selfEv.wastedAbility = true;
       return;
+    }
+    // Penalise firing when the opponent is clearly beyond the slash's outer reach.
+    const dist = Math.hypot(opp.body.x - self.body.x, opp.body.y - self.body.y);
+    if (dist - opp.config.radius > sw.arcOuterOffset) {
+      selfEv.wastedAbility = true;
     }
     self.setAbility1Cooldown(sw.comboCooldownTicks);
     self.comboFacing = angle;
@@ -644,6 +653,20 @@ export class Match {
           break; // at most one orbit hit per tick
         }
       }
+    }
+    if (self.config.dummy) {
+      const dist = Math.hypot(opp.body.x - self.body.x, opp.body.y - self.body.y);
+      const touching = dist <= self.config.radius + opp.config.radius;
+      if (touching && !self.dummyContactActive) {
+        // Clamp so the learner never drops below 1 HP.
+        const applied = Math.min(DUMMY.contactDamage, opp.health - 1);
+        if (applied > 0) {
+          opp.takeDamage(applied);
+          oppEv.damageTaken += applied;
+        }
+        oppEv.dummyContactHits += 1;
+      }
+      self.dummyContactActive = touching;
     }
   }
 

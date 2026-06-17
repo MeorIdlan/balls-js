@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { computeReward, emptyEvents } from "../src/game/Reward";
-import { getBallConfig } from "../src/config/BallConfig";
+import { getBallConfig, DUMMY } from "../src/config/BallConfig";
 
 describe("computeReward", () => {
   it("applies shared terminal rewards", () => {
@@ -23,6 +23,30 @@ describe("computeReward", () => {
     e.idleSpecial = true;
     const r = computeReward(getBallConfig("shield"), e, "ongoing");
     expect(r).toBeCloseTo(1.0 * 0.5 - 0.1);
+  });
+
+  it("applies dummy-contact penalty to all ball types including dagger", () => {
+    const penalty = DUMMY.contactRewardPenalty;
+    for (const t of ["sword", "shield", "dagger"] as const) {
+      const e = emptyEvents();
+      e.dummyContactHits = 1;
+      const r = computeReward(getBallConfig(t), e, "ongoing");
+      expect(r).toBeCloseTo(-penalty);
+    }
+  });
+
+  it("dummy-contact penalty scales with hit count", () => {
+    const e = emptyEvents();
+    e.dummyContactHits = 3;
+    const r = computeReward(getBallConfig("dagger"), e, "ongoing");
+    expect(r).toBeCloseTo(-DUMMY.contactRewardPenalty * 3);
+  });
+
+  it("dagger has no damageTaken penalty (dummy penalty must fill the gap)", () => {
+    const e = emptyEvents();
+    e.damageTaken = 10;
+    const r = computeReward(getBallConfig("dagger"), e, "ongoing");
+    expect(r).toBeCloseTo(0);
   });
 
   it("rewards dagger bleed and stacks, penalises wasted throws", () => {

@@ -1,8 +1,0 @@
-{
-  "trained": "2026-06-13T08:15:52.404Z",
-  "episodes": 2000,
-  "steps": 656542,
-  "finalEpsilon": 0.76261875,
-  "stage": "self-play",
-  "type": "shield"
-}

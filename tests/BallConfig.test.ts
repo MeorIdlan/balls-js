@@ -4,6 +4,9 @@ import {
   ARENA,
   PHYSICS,
   DQN,
+  DUMMY,
+  DUMMY_CONFIG,
+  getDummyConfig,
   getBallConfig,
 } from "../src/config/BallConfig";
 
@@ -36,6 +39,35 @@ describe("BallConfig", () => {
     expect(ARENA.height).toBeGreaterThan(0);
     expect(PHYSICS.maxSpeed).toBeGreaterThan(0);
     expect(PHYSICS.tickRate).toBeGreaterThan(0);
+  });
+
+  it("DUMMY_CONFIG has type 'dummy', huge HP, and dummy params", () => {
+    expect(DUMMY_CONFIG.type).toBe("dummy");
+    expect(DUMMY_CONFIG.maxHealth).toBe(DUMMY.maxHealth);
+    expect(DUMMY_CONFIG.dummy).toBeDefined();
+    expect(DUMMY_CONFIG.dummy!.contactDamage).toBeGreaterThan(0);
+    expect(DUMMY_CONFIG.dummy!.circleRadius).toBeGreaterThan(0);
+    expect(DUMMY_CONFIG.dummy!.gravityScale).toBeGreaterThan(0);
+    expect(DUMMY_CONFIG.dummy!.gravityScale).toBeLessThan(1);
+  });
+
+  it("DUMMY_CONFIG is absent from BALL_CONFIGS", () => {
+    expect(Object.keys(BALL_CONFIGS)).not.toContain("dummy");
+    expect((BALL_CONFIGS as Record<string, unknown>)["dummy"]).toBeUndefined();
+  });
+
+  it("getDummyConfig overrides the movement mode", () => {
+    const circle = getDummyConfig("circle");
+    expect(circle.dummy!.mode).toBe("circle");
+    expect(circle.maxHealth).toBe(DUMMY.maxHealth);
+
+    const free = getDummyConfig("free");
+    expect(free.dummy!.mode).toBe("free");
+  });
+
+  it("DUMMY.contactRewardPenalty is non-trivial (in range 0.1..1)", () => {
+    expect(DUMMY.contactRewardPenalty).toBeGreaterThan(0.1);
+    expect(DUMMY.contactRewardPenalty).toBeLessThan(1.0);
   });
 
   it("defines DQN hyperparameters with the required fixed shapes", () => {

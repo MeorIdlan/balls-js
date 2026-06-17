@@ -21,6 +21,7 @@ export class DQNAgent {
   private target: tf.LayersModel;
   private readonly buffer: ReplayBuffer;
   private trainStep = 0;
+  private _lastQValues: number[] | null = null;
 
   constructor(config: BallConfig, buffer?: ReplayBuffer) {
     this.config = config;
@@ -55,13 +56,20 @@ export class DQNAgent {
     clones.forEach((w) => w.dispose());
   }
 
-  /** Raw Q-values for a single state (synchronous). */
+  /** Raw Q-values for a single state (synchronous). Result is cached in getLastQValues(). */
   predict(state: StateVector): number[] {
-    return tf.tidy(() => {
+    const result = tf.tidy(() => {
       const input = tf.tensor2d([state as number[]]);
       const q = this.online.predict(input) as tf.Tensor;
       return Array.from(q.dataSync());
     });
+    this._lastQValues = result;
+    return result;
+  }
+
+  /** Q-values from the most recent predict() call, or null if never called. */
+  getLastQValues(): number[] | null {
+    return this._lastQValues;
   }
 
   /**

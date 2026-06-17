@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { Match } from "../src/game/Match";
-import { getBallConfig } from "../src/config/BallConfig";
+import { getBallConfig, getDummyConfig, DUMMY } from "../src/config/BallConfig";
 import type { BallController } from "../src/controllers/BallController";
 import type { StateVector } from "../src/types";
 
@@ -364,6 +364,81 @@ describe("Match", () => {
     inside();
     const third = match.stepLogic(0, 0);
     expect(third.eventsA.damageDealt).toBeGreaterThan(0);
+  });
+
+  it("dummy deals contact damage on entry and sets dummyContactHits", () => {
+    const match = new Match(
+      getBallConfig("sword"),
+      getDummyConfig("static"),
+      new Fixed(0),
+      new Fixed(0),
+    );
+    // Place sword inside the combined radius of sword + dummy (touching).
+    const combined = getBallConfig("sword").radius + getDummyConfig("static").radius;
+    match.ballA.body.x = DUMMY.circleRadius; // dummy is at arena center; move A close
+    match.ballA.body.y = 0;
+    match.ballB.body.x = DUMMY.circleRadius + combined - 1; // overlapping
+    match.ballB.body.y = 0;
+
+    // Swap: in Match, ballB is the dummy. Put learner (A) at center and dummy (B) next to it.
+    match.ballA.body.x = 200;
+    match.ballA.body.y = 200;
+    match.ballB.body.x = 200 + combined - 1;
+    match.ballB.body.y = 200;
+
+    const startHp = match.ballA.health;
+    const res = match.stepLogic(0, 0);
+    expect(res.eventsA.dummyContactHits).toBe(1);
+    expect(match.ballA.health).toBeLessThan(startHp);
+    expect(match.ballA.health).toBeGreaterThanOrEqual(1); // clamped
+  });
+
+  it("dummy contact damage fires only on entry, not every overlapping tick", () => {
+    const match = new Match(
+      getBallConfig("sword"),
+      getDummyConfig("static"),
+      new Fixed(0),
+      new Fixed(0),
+    );
+    const combined = getBallConfig("sword").radius + getDummyConfig("static").radius;
+    match.ballA.body.x = 200;
+    match.ballA.body.y = 200;
+    match.ballB.body.x = 200 + combined - 1;
+    match.ballB.body.y = 200;
+
+    const res1 = match.stepLogic(0, 0);
+    expect(res1.eventsA.dummyContactHits).toBe(1);
+
+    // Stay touching — should NOT fire again.
+    const res2 = match.stepLogic(0, 0);
+    expect(res2.eventsA.dummyContactHits).toBe(0);
+  });
+
+  it("learner never dies from dummy contact, regardless of how long they touch", () => {
+    const match = new Match(
+      getBallConfig("sword"),
+      getDummyConfig("static"),
+      new Fixed(0),
+      new Fixed(0),
+    );
+    // Place learner so it overlaps the dummy but NOT in the sword's passive hitbox
+    // (which could kill the dummy via escalating bonusDamage). Put the dummy above
+    // the learner so the sword's +x facing hitbox doesn't reach it.
+    const combined = getBallConfig("sword").radius + getDummyConfig("static").radius;
+    match.ballA.body.x = 300;
+    match.ballA.body.y = 300;
+    match.ballA.body.vx = 1; // facing +x so hitbox is away from dummy (dummy is above)
+    match.ballA.body.vy = 0;
+    match.ballB.body.x = 300;
+    match.ballB.body.y = 300 - (combined - 1); // dummy directly above, outside sword hitbox
+
+    // The dummy contact fires once on entry. Even if the learner stays in contact for
+    // 1800 ticks, it can never drop below 1 HP.
+    for (let t = 0; t < 1800; t++) {
+      match.stepLogic(0, 0);
+    }
+    expect(match.ballA.health).toBeGreaterThanOrEqual(1);
+    expect(match.ballA.alive).toBe(true);
   });
 
   it("counts a sword passive contact hit toward the combo bonus accumulator", () => {

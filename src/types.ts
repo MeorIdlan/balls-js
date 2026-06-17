@@ -7,6 +7,8 @@
 
 export type BallType = "sword" | "shield" | "dagger";
 
+export type DummyMode = "static" | "circle" | "free";
+
 /** A chosen action index. The valid range depends on the ball's action space. */
 export type Action = number;
 

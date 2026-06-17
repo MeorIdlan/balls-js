@@ -32,5 +32,8 @@ export function decodeAction(
     case "dagger":
       if (action === 0) return { kind: "wait" };
       return { kind: "throw", angle: ANGLE_BUCKETS[action - 1] };
+
+    case "dummy":
+      return { kind: "wait" };
   }
 }

@@ -27,7 +27,7 @@ export const MATCHUPS: [BallType, BallType][] = [
  * rotation. Load Stage 1 (self-play) weights as the starting point so cross-play
  * only has to learn matchup-specific timing on top of ability competency.
  *
- * `loadDir(type)` should return a saved self-play model directory, or undefined
+ * `loadDir(type)` should return a saved dummy-training (v1) model directory, or undefined
  * to start from scratch. `saveDir(type)`, if provided, is where each type's
  * cross-play weights are written once all matchups finish.
  * `publicDir(type)`, if provided, receives a metadata.json copy for browser use.
@@ -82,7 +82,7 @@ export async function crossPlay(
 
     const agentA = agents.get(a)!;
     const agentB = agents.get(b)!;
-    await train(a, b, agentA, agentB, {
+    await train(getBallConfig(a), getBallConfig(b), agentA, agentB, {
       episodes: episodesPerMatchup,
       label,
       onEpisode: ({ episode, epsilon, rewardA, rewardB }) => {

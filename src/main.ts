@@ -1,9 +1,22 @@
 import { Renderer } from "./renderer/Renderer";
 import { createAIController } from "./app/aiControllerFactory";
 import { Game, type GameState, type Selection } from "./app/Game";
-import { DQN, BALL_CONFIGS } from "./config/BallConfig";
+import { DQN, BALL_CONFIGS, DUMMY_CONFIG } from "./config/BallConfig";
 import type { Ball } from "./game/Ball";
-import type { BallType } from "./types";
+import type { BallType, DummyMode } from "./types";
+
+const ANGLE_NAMES = ["0°", "45°", "90°", "135°", "180°", "225°", "270°", "315°"];
+
+function actionLabels(type: BallType | "dummy"): string[] {
+  if (type === "sword") return ["Wait", ...ANGLE_NAMES.map((a) => `Combo ${a}`)];
+  if (type === "dagger") return ["Wait", ...ANGLE_NAMES.map((a) => `Throw ${a}`)];
+  if (type === "dummy") return ["Wait"];
+  return ["Wait", "Special", ...ANGLE_NAMES.map((a) => `Aim ${a}`)];
+}
+
+function getAnyConfig(type: BallType | "dummy") {
+  return type === "dummy" ? DUMMY_CONFIG : BALL_CONFIGS[type];
+}
 
 /**
  * Live game entry point — single responsive screen.
@@ -14,7 +27,7 @@ import type { BallType } from "./types";
  * uses a secondary context for the DQN controllers.
  */
 
-const BALL_TYPES: readonly BallType[] = ["sword", "shield", "dagger"];
+const BALL_TYPES: readonly (BallType | "dummy")[] = ["sword", "shield", "dagger", "dummy"];
 
 /** Convert a hex number color (e.g. 0x4aa3ff) to a CSS string (#4aa3ff). */
 function colorToCSS(c: number): string {
@@ -35,7 +48,7 @@ const winnerSubEl = document.getElementById("winner-sub-text")!;
 // Build left navbar (persistent, state-driven enable/disable)
 // ---------------------------------------------------------------------------
 
-function buildSelect(initial: BallType): HTMLSelectElement {
+function buildSelect(initial: BallType | "dummy"): HTMLSelectElement {
   const select = document.createElement("select");
   for (const type of BALL_TYPES) {
     const opt = document.createElement("option");
@@ -47,8 +60,27 @@ function buildSelect(initial: BallType): HTMLSelectElement {
   return select;
 }
 
+function buildModeSelect(): HTMLSelectElement {
+  const sel = document.createElement("select");
+  const modes: [DummyMode, string][] = [
+    ["static", "Static (center)"],
+    ["circle", "Circle orbit"],
+    ["free", "Free float"],
+  ];
+  for (const [value, label] of modes) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    sel.appendChild(opt);
+  }
+  sel.style.display = "none";
+  return sel;
+}
+
 const leftSelect = buildSelect("sword");
 const rightSelect = buildSelect("dagger");
+const leftModeSelect = buildModeSelect();
+const rightModeSelect = buildModeSelect();
 const startBtn = document.createElement("button");
 startBtn.textContent = "Start Match";
 
@@ -79,13 +111,13 @@ function buildLeftPanel(): void {
   leftSlot.className = "slot";
   const leftLabel = document.createElement("label");
   leftLabel.textContent = "Ball 1";
-  leftSlot.append(leftLabel, leftSelect);
+  leftSlot.append(leftLabel, leftSelect, leftModeSelect);
 
   const rightSlot = document.createElement("div");
   rightSlot.className = "slot";
   const rightLabel = document.createElement("label");
   rightLabel.textContent = "Ball 2";
-  rightSlot.append(rightLabel, rightSelect);
+  rightSlot.append(rightLabel, rightSelect, rightModeSelect);
 
   controls.append(leftSlot, rightSlot, startBtn, stopBtn);
   leftPanel.appendChild(controls);
@@ -106,11 +138,20 @@ function setNavState(state: GameState): void {
   const running = state === "running";
   leftSelect.disabled = busy || running;
   rightSelect.disabled = busy || running;
+  leftModeSelect.disabled = busy || running;
+  rightModeSelect.disabled = busy || running;
   startBtn.disabled = busy || running;
   startBtn.textContent = busy ? "Loading…" : "Start Match";
   stopBtn.style.display = running || busy ? "block" : "none";
   startBtn.style.display = running ? "none" : "block";
 }
+
+leftSelect.addEventListener("change", () => {
+  leftModeSelect.style.display = leftSelect.value === "dummy" ? "" : "none";
+});
+rightSelect.addEventListener("change", () => {
+  rightModeSelect.style.display = rightSelect.value === "dummy" ? "" : "none";
+});
 
 // ---------------------------------------------------------------------------
 // Right stats panel
@@ -131,9 +172,21 @@ function buildRightPanel(): void {
 
 function createBallStatsCard(
   slot: "1" | "2",
-  ballType: BallType,
+  ballType: BallType | "dummy",
   color: string,
 ): HTMLElement {
+  const labels = actionLabels(ballType);
+  const qRows = labels
+    .map(
+      (label, i) => `
+    <div class="q-row" id="q-row-${slot}-${i}">
+      <span class="q-label">${label}</span>
+      <div class="q-bar-bg"><div class="q-bar-fill" id="q-bar-${slot}-${i}" style="width:0%"></div></div>
+      <span class="q-val" id="q-val-${slot}-${i}">—</span>
+    </div>`,
+    )
+    .join("");
+
   const card = document.createElement("div");
   card.className = "ball-stats-card";
   card.id = `stats-${slot}`;
@@ -152,8 +205,38 @@ function createBallStatsCard(
     <div id="s-bonus-${slot}"></div>
     <div class="stat-section">Status</div>
     <div id="s-status-${slot}"></div>
+    <div class="stat-section">Q-Values</div>
+    <div class="q-chart">${qRows}</div>
   `;
   return card;
+}
+
+function updateQValues(
+  slot: "1" | "2",
+  color: string,
+  data: { qValues: number[]; chosenAction: number } | null | undefined,
+): void {
+  if (!data) return;
+  const { qValues, chosenAction } = data;
+  const n = qValues.length;
+  if (n === 0) return;
+
+  const min = Math.min(...qValues);
+  const max = Math.max(...qValues);
+  const range = max === min ? 1 : max - min;
+
+  for (let i = 0; i < n; i++) {
+    const bar = document.getElementById(`q-bar-${slot}-${i}`) as HTMLElement | null;
+    const val = document.getElementById(`q-val-${slot}-${i}`);
+    const row = document.getElementById(`q-row-${slot}-${i}`);
+    if (!bar || !val || !row) continue;
+
+    const norm = (qValues[i] - min) / range;
+    bar.style.width = `${(norm * 100).toFixed(1)}%`;
+    bar.style.background = i === chosenAction ? color : "#2e2e4a";
+    val.textContent = qValues[i].toFixed(2);
+    row.classList.toggle("q-chosen", i === chosenAction);
+  }
 }
 
 function updateBallStats(slot: "1" | "2", ball: Ball, maxHealth: number): void {
@@ -251,9 +334,20 @@ async function fetchAndRenderTrainingDetails(): Promise<void> {
 }
 
 async function loadBallDetails(
-  type: BallType,
+  type: BallType | "dummy",
   card: HTMLElement,
 ): Promise<void> {
+  if (type === "dummy") {
+    const cfg = DUMMY_CONFIG;
+    card.innerHTML = `<h3 style="color:${colorToCSS(cfg.color)}">Dummy</h3>
+      <div class="info-section-title">Ball</div>
+      ${infoRow("Max health", String(cfg.maxHealth))}
+      ${infoRow("Radius", String(cfg.radius))}
+      ${infoRow("Mass", String(cfg.mass))}
+      <div class="info-section-title">Notes</div>
+      <div style="color:#4a4a6a;font-size:11px">Immortal training dummy. No abilities, no weights.</div>`;
+    return;
+  }
   const base = (import.meta.env.BASE_URL as string).endsWith("/")
     ? (import.meta.env.BASE_URL as string)
     : `${import.meta.env.BASE_URL as string}/`;
@@ -415,8 +509,10 @@ async function main(): Promise<void> {
     renderer.resize(w, h);
   }
 
-  let currentBall1Type: BallType = leftSelect.value as BallType;
-  let currentBall2Type: BallType = rightSelect.value as BallType;
+  let currentBall1Type: BallType | "dummy" = leftSelect.value as BallType | "dummy";
+  let currentBall2Type: BallType | "dummy" = rightSelect.value as BallType | "dummy";
+  let activeColor1 = "";
+  let activeColor2 = "";
 
   const game = new Game({
     renderer,
@@ -431,14 +527,16 @@ async function main(): Promise<void> {
         // Build stats cards for current match
         const placeholder = document.getElementById("stats-placeholder");
         placeholder?.remove();
-        currentBall1Type = leftSelect.value as BallType;
-        currentBall2Type = rightSelect.value as BallType;
-        const cfg1 = BALL_CONFIGS[currentBall1Type];
-        const cfg2 = BALL_CONFIGS[currentBall2Type];
+        currentBall1Type = leftSelect.value as BallType | "dummy";
+        currentBall2Type = rightSelect.value as BallType | "dummy";
+        const cfg1 = getAnyConfig(currentBall1Type);
+        const cfg2 = getAnyConfig(currentBall2Type);
         const color1 = colorToCSS(cfg1.color);
         const color2 = colorToCSS(
           currentBall1Type === currentBall2Type ? cfg2.altColor : cfg2.color,
         );
+        activeColor1 = color1;
+        activeColor2 = color2;
         rightPanel.appendChild(
           createBallStatsCard("1", currentBall1Type, color1),
         );
@@ -467,10 +565,13 @@ async function main(): Promise<void> {
 
   startBtn.addEventListener("click", () => {
     const selection: Selection = [
-      leftSelect.value as BallType,
-      rightSelect.value as BallType,
+      leftSelect.value as BallType | "dummy",
+      rightSelect.value as BallType | "dummy",
     ];
-    void game.start(selection);
+    void game.start(selection, {
+      a: leftSelect.value === "dummy" ? (leftModeSelect.value as DummyMode) : undefined,
+      b: rightSelect.value === "dummy" ? (rightModeSelect.value as DummyMode) : undefined,
+    });
   });
   stopBtn.addEventListener("click", () => game.stop());
 
@@ -488,6 +589,9 @@ async function main(): Promise<void> {
       const { ballA, ballB } = game.match;
       updateBallStats("1", ballA, ballA.config.maxHealth);
       updateBallStats("2", ballB, ballB.config.maxHealth);
+      const [ctrl1, ctrl2] = game.controllers;
+      updateQValues("1", activeColor1, ctrl1?.getLastQValues?.());
+      updateQValues("2", activeColor2, ctrl2?.getLastQValues?.());
     }
   });
 }

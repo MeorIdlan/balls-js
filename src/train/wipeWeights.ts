@@ -9,7 +9,7 @@ import { existsSync, rmSync } from "node:fs";
  *   npm run wipe-weights -- --ball sword # wipe only sword
  *   npm run wipe-weights -- --ball all   # explicit: wipe all
  *
- * Stages wiped: v1 (self-play) and v2 (cross-play).
+ * Stages wiped: v1 (dummy training) and v2 (cross-play).
  */
 
 const ALL_TYPES = ["sword", "shield", "dagger"] as const;

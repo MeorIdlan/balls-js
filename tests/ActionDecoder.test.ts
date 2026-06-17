@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { decodeAction } from "../src/ai/ActionDecoder";
-import { getBallConfig, ANGLE_BUCKETS } from "../src/config/BallConfig";
+import { getBallConfig, DUMMY_CONFIG, ANGLE_BUCKETS } from "../src/config/BallConfig";
 
 describe("ActionDecoder", () => {
   it("decodes sword actions", () => {
@@ -28,6 +28,12 @@ describe("ActionDecoder", () => {
       kind: "aimShield",
       angle: ANGLE_BUCKETS[7],
     });
+  });
+
+  it("decodes any dummy action to wait", () => {
+    expect(decodeAction(DUMMY_CONFIG, 0)).toEqual({ kind: "wait" });
+    expect(decodeAction(DUMMY_CONFIG, 1)).toEqual({ kind: "wait" });
+    expect(decodeAction(DUMMY_CONFIG, 99)).toEqual({ kind: "wait" });
   });
 
   it("decodes dagger throw actions to arc angles", () => {

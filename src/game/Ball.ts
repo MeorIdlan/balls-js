@@ -105,6 +105,12 @@ export class Ball {
    */
   shieldContactActive = false;
 
+  /**
+   * Whether the learner is currently overlapping this dummy's body. Mirrors
+   * shieldContactActive — damage + penalty fire only on entry, not every tick.
+   */
+  dummyContactActive = false;
+
   constructor(config: BallConfig, body: BodyState) {
     this.config = config;
     this.body = body;
@@ -238,5 +244,6 @@ export class Ball {
     this.shieldSpecialTicksRemaining = 0;
     this.shieldAngle = 0;
     this.shieldContactActive = false;
+    this.dummyContactActive = false;
   }
 }

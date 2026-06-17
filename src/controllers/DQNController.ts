@@ -15,6 +15,7 @@ export class DQNController implements BallController {
   private readonly config: BallConfig;
   /** Tracks shield special mode for correct per-tick masking. */
   private isInShieldSpecial = false;
+  private lastChosenAction = 0;
 
   constructor(agent: DQNAgent) {
     this.agent = agent;
@@ -46,6 +47,13 @@ export class DQNController implements BallController {
 
   getAction(state: StateVector): Action {
     const mask = actionMask(this.config, this.isInShieldSpecial);
-    return this.agent.selectAction(state, 0, mask);
+    this.lastChosenAction = this.agent.selectAction(state, 0, mask);
+    return this.lastChosenAction;
+  }
+
+  getLastQValues(): { qValues: number[]; chosenAction: number } | null {
+    const q = this.agent.getLastQValues();
+    if (!q) return null;
+    return { qValues: q, chosenAction: this.lastChosenAction };
   }
 }

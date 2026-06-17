@@ -1,14 +1,14 @@
 import type { BallConfig } from "../config/BallConfig";
-import { getBallConfig, PHYSICS } from "../config/BallConfig";
+import { getBallConfig, getDummyConfig, PHYSICS } from "../config/BallConfig";
 import type { BallController } from "../controllers/BallController";
 import { Match } from "../game/Match";
 import type { Ball } from "../game/Ball";
-import type { BallType } from "../types";
+import type { BallType, DummyMode } from "../types";
 
 export type GameState = "setup" | "loading" | "running";
 
 /** The two ball-type selections (left, right). Two slots for now. */
-export type Selection = [BallType, BallType];
+export type Selection = [BallType | "dummy", BallType | "dummy"];
 
 /** Minimal renderer surface the game needs (kept DOM/Pixi-free for testing). */
 export interface RendererLike {
@@ -28,8 +28,8 @@ export interface GameDeps {
   renderer: RendererLike;
   /** Builds an AI controller for a ball (DQN with scripted fallback). */
   loadController: (config: BallConfig) => Promise<BallController>;
-  /** Defaults to `getBallConfig`. */
-  getConfig?: (type: BallType) => BallConfig;
+  /** Defaults to `getBallConfig` with dummy support. */
+  getConfig?: (type: BallType | "dummy") => BallConfig;
   /** Defaults to `new Match(...)`. */
   createMatch?: MatchFactory;
   /** Notified on every state transition (for UI updates). */
@@ -64,14 +64,14 @@ const WIN_CLEAR_SECONDS = 5;
  */
 export class Game {
   private readonly deps: GameDeps;
-  private readonly getConfig: (type: BallType) => BallConfig;
+  private readonly getConfig: (type: BallType | "dummy") => BallConfig;
   private readonly createMatch: MatchFactory;
   private readonly now: () => number;
 
   private _state: GameState = "setup";
   private runId = 0;
   private currentMatch: Match | null = null;
-  private controllers: BallController[] = [];
+  private _controllers: BallController[] = [];
   private accumulator = 0;
   private last = 0;
   private _matchDoneNotified = false;
@@ -79,7 +79,7 @@ export class Game {
 
   constructor(deps: GameDeps) {
     this.deps = deps;
-    this.getConfig = deps.getConfig ?? getBallConfig;
+    this.getConfig = deps.getConfig ?? ((type) => type === "dummy" ? getDummyConfig() : getBallConfig(type));
     this.createMatch =
       deps.createMatch ?? ((a, b, ca, cb) => new Match(a, b, ca, cb));
     this.now = deps.now ?? (() => performance.now());
@@ -94,20 +94,28 @@ export class Game {
     return this.currentMatch;
   }
 
+  /** The active controllers ([0]=ballA, [1]=ballB). Empty when not running. */
+  get controllers(): readonly BallController[] {
+    return this._controllers;
+  }
+
   /**
    * Begin a match for the two selected ball types. Loads both AI controllers,
    * then starts the match only if this start is still the most recent one and
    * hasn't been superseded by Stop or another Start. Ignored unless in SETUP.
    */
-  async start(selection: Selection): Promise<void> {
+  async start(
+    selection: Selection,
+    dummyModes?: { a?: DummyMode; b?: DummyMode },
+  ): Promise<void> {
     if (this._state !== "setup") return;
     const myRun = ++this.runId;
     this._matchDoneNotified = false;
     this.setState("loading");
 
     const [typeA, typeB] = selection;
-    const configA = this.getConfig(typeA);
-    const configB = this.getConfig(typeB);
+    const configA = typeA === "dummy" ? getDummyConfig(dummyModes?.a) : this.getConfig(typeA);
+    const configB = typeB === "dummy" ? getDummyConfig(dummyModes?.b) : this.getConfig(typeB);
 
     let controllers: BallController[];
     try {
@@ -129,7 +137,7 @@ export class Game {
     }
 
     const [controllerA, controllerB] = controllers;
-    this.controllers = controllers;
+    this._controllers = controllers;
     this.currentMatch = this.createMatch(
       configA,
       configB,
@@ -217,8 +225,8 @@ export class Game {
   }
 
   private disposeControllers(): void {
-    for (const c of this.controllers) c.dispose?.();
-    this.controllers = [];
+    for (const c of this._controllers) c.dispose?.();
+    this._controllers = [];
   }
 
   private setState(state: GameState): void {

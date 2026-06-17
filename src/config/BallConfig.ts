@@ -1,4 +1,4 @@
-import type { BallType } from "../types";
+import type { BallType, DummyMode } from "../types";
 export { STATE_VECTOR_SIZE } from "../types";
 
 /**
@@ -38,6 +38,14 @@ export const PHYSICS = {
   tickRate: 60,
   /** Magnitude of the random initial velocity given at spawn. */
   spawnSpeed: 12,
+  /**
+   * Floor-rescue (dummy matches only): bottom fraction of the arena that counts
+   * as the "stuck zone". A ball whose centre is below this line AND whose
+   * vertical speed is below floorRescueVyThreshold gets an upward kick.
+   */
+  floorRescueZone: 0.82,
+  /** |vy| below this value (px/tick) triggers the floor rescue. */
+  floorRescueVyThreshold: 3,
 } as const;
 
 /** Fixed milliseconds per tick derived from the tick rate. */
@@ -135,6 +143,22 @@ export interface ShieldParams {
   arcThickness: number;
 }
 
+export interface DummyParams {
+  /** Movement behaviour: static (centre), circle (orbit), or free (physics). */
+  mode: DummyMode;
+  /** Radius (px) of the circular orbit path (circle mode only). */
+  circleRadius: number;
+  /** Angular speed (radians/tick) for circular orbit. */
+  circleAngularSpeed: number;
+  /**
+   * Gravity scaling for free mode (0 = weightless, 1 = full gravity).
+   * Applied as a per-tick counter-force since Matter has no per-body gravity.
+   */
+  gravityScale: number;
+  /** HP damage dealt to the learner on contact-entry (clamped so learner stays ≥1 HP). */
+  contactDamage: number;
+}
+
 export interface DaggerParams {
   /** Base contact damage per orbit dagger hit. */
   orbitContactDamage: number;
@@ -173,7 +197,7 @@ export interface DaggerParams {
 }
 
 export interface BallConfig {
-  readonly type: BallType;
+  readonly type: BallType | "dummy";
   readonly actionSpaceSize: number;
   readonly maxHealth: number;
   readonly radius: number;
@@ -185,6 +209,7 @@ export interface BallConfig {
   readonly sword?: SwordParams;
   readonly shield?: ShieldParams;
   readonly dagger?: DaggerParams;
+  readonly dummy?: DummyParams;
 }
 
 export const BALL_CONFIGS: Record<BallType, BallConfig> = {
@@ -275,6 +300,63 @@ export const BALL_CONFIGS: Record<BallType, BallConfig> = {
 
 export function getBallConfig(type: BallType): BallConfig {
   return BALL_CONFIGS[type];
+}
+
+// ---------------------------------------------------------------------------
+// Training dummy configuration
+// ---------------------------------------------------------------------------
+
+export const DUMMY = {
+  maxHealth: 99_999,
+  radius: 24,
+  mass: 5,
+  /** Default movement mode when none is specified. */
+  defaultMode: "mixed" as DummyMode | "mixed",
+  circleRadius: 180,
+  circleAngularSpeed: 0.02,
+  /** Fraction of normal gravity applied in free mode (0 = weightless, 1 = full). */
+  gravityScale: 0.25,
+  /** HP poke per contact-entry (learner is clamped at ≥1 HP so it can't die). */
+  contactDamage: 0.1,
+  /**
+   * Reward penalty emitted to the learner per dummy contact-entry.
+   * Type-agnostic (hits dagger too, which has no damageTaken penalty).
+   * ~0.25 keeps it on par with the -0.3 wasted-ability penalty.
+   */
+  contactRewardPenalty: 0.25,
+  /**
+   * Hard tick cap per episode in dummy training (2 sim-minutes at 60 ticks/s).
+   * Longer than the competitive cap (1_800) because neither ball can die —
+   * every episode runs to this limit once the learner is actively engaging.
+   */
+  maxTicksPerEpisode: 7_200,
+} as const;
+
+export const DUMMY_CONFIG: BallConfig = {
+  type: "dummy",
+  actionSpaceSize: 1,
+  maxHealth: DUMMY.maxHealth,
+  radius: DUMMY.radius,
+  mass: DUMMY.mass,
+  color: 0x888888,
+  altColor: 0x888888,
+  dummy: {
+    mode: "static",
+    circleRadius: DUMMY.circleRadius,
+    circleAngularSpeed: DUMMY.circleAngularSpeed,
+    gravityScale: DUMMY.gravityScale,
+    contactDamage: DUMMY.contactDamage,
+  },
+};
+
+/**
+ * Return a dummy config, optionally overriding its movement mode.
+ * Pass "mixed" (or omit) to use the default "static" in the config object —
+ * mixed-mode randomisation is handled by the training loop, not here.
+ */
+export function getDummyConfig(mode?: DummyMode): BallConfig {
+  if (!mode) return DUMMY_CONFIG;
+  return { ...DUMMY_CONFIG, dummy: { ...DUMMY_CONFIG.dummy!, mode } };
 }
 
 // ---------------------------------------------------------------------------

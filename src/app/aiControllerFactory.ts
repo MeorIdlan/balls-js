@@ -47,6 +47,9 @@ export async function createAIController(
   loadFn: ControllerLoader = defaultLoader,
 ): Promise<BallController> {
   try {
+    if (config.type === "dummy") {
+      return new ScriptedController(config, { fireOnCooldown: false });
+    }
     return await loadFn(config, weightsPathFor(config.type));
   } catch (err) {
     console.warn(

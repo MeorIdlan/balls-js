@@ -1,6 +1,6 @@
 import type { BallConfig } from "../config/BallConfig";
 import type { Ball } from "./Ball";
-import { TERMINAL_REWARD } from "../config/BallConfig";
+import { TERMINAL_REWARD, DUMMY } from "../config/BallConfig";
 
 /**
  * Dense per-tick reward shaping (see specs/dqn.md). Rewards are a starting
@@ -26,6 +26,8 @@ export interface TickEvents {
   wastedAbility: boolean;
   /** Shield special active but blocked nothing this tick. */
   idleSpecial: boolean;
+  /** Number of training-dummy contact-entry hits taken this tick. */
+  dummyContactHits: number;
 }
 
 export function emptyEvents(): TickEvents {
@@ -39,6 +41,7 @@ export function emptyEvents(): TickEvents {
     opponentBleedStacks: 0,
     wastedAbility: false,
     idleSpecial: false,
+    dummyContactHits: 0,
   };
 }
 
@@ -56,6 +59,10 @@ export function computeReward(
   let r = 0;
   if (outcome === "win") r += TERMINAL.win;
   else if (outcome === "loss") r += TERMINAL.loss;
+
+  // Type-agnostic dummy-contact penalty: applied to all ball types so every
+  // learner (including dagger, which has no damageTaken term) learns mortality.
+  r += -DUMMY.contactRewardPenalty * events.dummyContactHits;
 
   const normTaken = events.damageTaken / config.maxHealth;
 
@@ -77,6 +84,8 @@ export function computeReward(
       r += 0.3 * events.bleedDamageDealt;
       r += 0.1 * events.opponentBleedStacks;
       if (events.wastedAbility) r += -0.3;
+      break;
+    case "dummy":
       break;
   }
   return r;

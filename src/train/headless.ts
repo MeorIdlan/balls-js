@@ -1,4 +1,5 @@
 import type { BallType } from "../types";
+import type { BallConfig } from "../config/BallConfig";
 import { getBallConfig, DQN, TRAIN } from "../config/BallConfig";
 import { Match } from "../game/Match";
 import { DQNAgent } from "../ai/DQNAgent";
@@ -38,26 +39,31 @@ export interface TrainOptions {
 /**
  * Headless training loop (see specs/dqn.md). Runs the full game loop with NO
  * renderer, as fast as the CPU allows. This is the ONLY place training happens.
+ *
+ * `agentB` may be null when training against a fixed opponent (e.g. a dummy):
+ * in that case ballB always plays action 0, its experiences are not stored, and
+ * only agentA's network is trained.
  */
 export async function train(
-  typeA: BallType,
-  typeB: BallType,
+  cfgA: BallConfig,
+  cfgB: BallConfig,
   agentA: DQNAgent,
-  agentB: DQNAgent,
+  agentB: DQNAgent | null,
   options: TrainOptions,
 ): Promise<void> {
   const label = options.label ?? "train";
-  const cfgA = getBallConfig(typeA);
-  const cfgB = getBallConfig(typeB);
   const maxTicks = options.maxTicksPerEpisode ?? TRAIN.maxTicksPerEpisode;
 
   log(`[${label}] starting: ${options.episodes} episodes, maxTicks=${maxTicks}, trainEvery=${TRAIN.trainEveryTicks}`);
 
   const match = new Match(cfgA, cfgB, new NullController(), new NullController());
 
-  // When both sides share one agent (self-play single network), train it once
-  // per train-tick rather than twice — both perspectives already feed its buffer.
-  const trainAgents = agentA === agentB ? [agentA] : [agentA, agentB];
+  // When agentB is null (dummy opponent) train only agentA.
+  // When both sides share one agent (self-play single network), train it once.
+  const trainAgents =
+    agentB === null ? [agentA]
+    : agentA === agentB ? [agentA]
+    : [agentA, agentB];
 
   let bufferLoggedReady = false;
 
@@ -75,24 +81,31 @@ export async function train(
       match.physics.step();
 
       const stateA = encodeState(match.ballA, match.ballB);
-      const stateB = encodeState(match.ballB, match.ballA);
       const maskA = actionMask(cfgA, match.ballA.isInShieldSpecial);
-      const maskB = actionMask(cfgB, match.ballB.isInShieldSpecial);
 
       const actionA = agentA.selectAction(stateA, epsilon, maskA);
-      const actionB = agentB.selectAction(stateB, epsilon, maskB);
+      let actionB = 0;
+      let stateB = stateA; // placeholder — only used when agentB !== null
+      if (agentB !== null) {
+        stateB = encodeState(match.ballB, match.ballA);
+        const maskB = actionMask(cfgB, match.ballB.isInShieldSpecial);
+        actionB = agentB.selectAction(stateB, epsilon, maskB);
+      }
 
       const res = match.stepLogic(actionA, actionB);
       done = res.done;
 
       const nextStateA = encodeState(match.ballA, match.ballB);
-      const nextStateB = encodeState(match.ballB, match.ballA);
-      // Mask for the NEXT state's mode so the Bellman target argmax is valid.
       const nextMaskA = actionMask(cfgA, match.ballA.isInShieldSpecial);
-      const nextMaskB = actionMask(cfgB, match.ballB.isInShieldSpecial);
 
       agentA.remember(stateA, actionA, res.rewardA, nextStateA, done, nextMaskA);
-      agentB.remember(stateB, actionB, res.rewardB, nextStateB, done, nextMaskB);
+
+      if (agentB !== null) {
+        const nextStateB = encodeState(match.ballB, match.ballA);
+        // Mask for the NEXT state's mode so the Bellman target argmax is valid.
+        const nextMaskB = actionMask(cfgB, match.ballB.isInShieldSpecial);
+        agentB.remember(stateB, actionB, res.rewardB, nextStateB, done, nextMaskB);
+      }
 
       if (++sinceTrain >= TRAIN.trainEveryTicks) {
         sinceTrain = 0;
