@@ -1,6 +1,6 @@
 import type { StateVector } from "../types";
 
-/** One stored transition for experience replay (see specs/dqn.md). */
+/** One stored transition for experience replay. */
 export interface Experience {
   state: StateVector;
   action: number;

@@ -4,7 +4,7 @@ import { getBallConfig } from "../src/config/BallConfig";
 import type { StateVector } from "../src/types";
 
 function state(overrides: Partial<Record<number, number>> = {}): StateVector {
-  const v = new Array(18).fill(0) as unknown as StateVector;
+  const v = new Array(20).fill(0) as unknown as StateVector;
   for (const [k, val] of Object.entries(overrides))
     v[Number(k)] = val as number;
   return v;
@@ -63,19 +63,17 @@ describe("ScriptedController", () => {
     expect(c.getAction(state({ 16: 0.99, 5: 0.5 }))).toBe(0);
   });
 
-  it("shield activates the special on cooldown then holds a random aim", () => {
+  it("shield activates the special on cooldown then returns aim actions", () => {
     const c = new ScriptedController(getBallConfig("shield"), {
       fireOnCooldown: true,
       randomAim: true,
     });
     // Not in special yet → activate (action 1).
     expect(c.getAction(state({ 16: 0.99, 5: 0 }))).toBe(1);
-    // Once in special, aim with a held bucket action (2..9).
+    // Once in special, always returns an aim action (2..9).
     c.setShieldSpecial(true);
     const aim = c.getAction(state({ 16: 0.99, 5: 0.5 }));
     expect(aim).toBeGreaterThanOrEqual(2);
     expect(aim).toBeLessThan(getBallConfig("shield").actionSpaceSize);
-    // The aim is held constant for the duration of the special.
-    expect(c.getAction(state({ 16: 0.99, 5: 0.4 }))).toBe(aim);
   });
 });

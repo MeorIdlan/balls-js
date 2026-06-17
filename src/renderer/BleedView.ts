@@ -10,6 +10,6 @@ export class BleedView {
 
   /** Update the indicator for the given active bleed stack count. */
   update(_stackCount: number): void {
-    // TODO: wire @pixi/particle-emitter — see specs/start.md (future VFX).
+    // TODO: wire @pixi/particle-emitter (future VFX).
   }
 }

@@ -12,7 +12,7 @@ import { epsilonForEpisode } from "./epsilon";
 import { log, logMemory } from "./logger";
 import { readFileSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 
-/** Every distinct matchup trained during cross-play (see specs/dqn.md). */
+/** Every distinct matchup trained during cross-play. */
 export const MATCHUPS: [BallType, BallType][] = [
   ["sword", "shield"],
   ["sword", "dagger"],

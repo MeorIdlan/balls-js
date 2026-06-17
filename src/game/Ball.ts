@@ -46,7 +46,7 @@ export interface ComboPhase {
  * shield block count, and the list of bleed instances currently afflicting it.
  *
  * Bonus accumulators, blockCount and the bleed list live HERE (on the ball),
- * never on the DQN agent. They reset on match end (see specs).
+ * never on the DQN agent. They reset on match end.
  *
  * The ball never receives movement input — its BodyState mirrors physics output.
  */

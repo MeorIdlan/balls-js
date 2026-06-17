@@ -1,7 +1,7 @@
 import type { BallConfig } from "../config/BallConfig";
 
 /**
- * Per-ball, per-mode action masking (see specs/dqn.md).
+ * Per-ball, per-mode action masking.
  *
  * Returns a boolean array the size of the ball's action space where `true`
  * marks a valid action. Only Shield has mode-dependent masking; Sword and

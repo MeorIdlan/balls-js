@@ -6,7 +6,7 @@ import { getBallConfig } from "../src/config/BallConfig";
 import type { StateVector } from "../src/types";
 
 const state = (): StateVector =>
-  new Array(18).fill(0).map(() => Math.random()) as unknown as StateVector;
+  new Array(20).fill(0).map(() => Math.random()) as unknown as StateVector;
 
 describe("DQNAgent", () => {
   it("builds a network whose output matches the action space", () => {

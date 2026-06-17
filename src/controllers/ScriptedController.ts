@@ -1,5 +1,6 @@
 import type { BallController } from "./BallController";
 import type { BallConfig } from "../config/BallConfig";
+import { ARENA } from "../config/BallConfig";
 import type { Action, StateVector } from "../types";
 
 export interface ScriptedOptions {
@@ -40,8 +41,6 @@ export class ScriptedController implements BallController {
   private readonly randomAim: boolean;
   /** Shield-special state, tracked via setShieldSpecial for mode-correct aiming. */
   private inShieldSpecial = false;
-  /** Aim bucket (0..7) chosen for the current shield special activation. */
-  private shieldAimBucket = 0;
 
   constructor(config: BallConfig, options: ScriptedOptions = {}) {
     this.config = config;
@@ -60,12 +59,9 @@ export class ScriptedController implements BallController {
       this.fireOnCooldown || state[IDX_DISTANCE] <= this.proximityThreshold;
 
     if (this.config.type === "shield") {
-      // While the special is active, hold the chosen aim direction.
-      if (this.inShieldSpecial) return this.shieldAimBucket + 2; // actions 2..9
-      if (ready && close) {
-        this.shieldAimBucket = this.pickBucket(state);
-        return 1; // activate special
-      }
+      // While the special is active, track the opponent each tick.
+      if (this.inShieldSpecial) return this.pickBucket(state) + 2; // actions 2..9
+      if (ready && close) return 1; // activate special
       return 0;
     }
 
@@ -81,9 +77,9 @@ export class ScriptedController implements BallController {
    */
   private pickBucket(state: StateVector): number {
     if (this.randomAim) return Math.floor(Math.random() * 8);
-    // opponent position (state[8], state[9]) vs self (state[0], state[1]).
-    const dx = state[8] - state[0];
-    const dy = state[9] - state[1];
+    // Un-normalise to pixel space so atan2 works with the correct aspect ratio.
+    const dx = (state[8] - state[0]) * ARENA.width;
+    const dy = (state[9] - state[1]) * ARENA.height;
     let angle = Math.atan2(dy, dx);
     if (angle < 0) angle += Math.PI * 2;
     return Math.round(angle / (Math.PI / 4)) % 8;

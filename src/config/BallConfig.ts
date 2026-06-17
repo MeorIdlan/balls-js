@@ -5,8 +5,8 @@ export { STATE_VECTOR_SIZE } from "../types";
  * Central configuration for Ball Battle.
  *
  * Every tunable numeric value lives here as a named constant — nothing is
- * hardcoded inline elsewhere (see specs). Values marked TBD in the specs are
- * given reasonable starting values here and should be tuned during play/training.
+ * hardcoded inline elsewhere. Values are starting points and should be tuned
+ * during play/training.
  */
 
 // ---------------------------------------------------------------------------
@@ -360,11 +360,11 @@ export function getDummyConfig(mode?: DummyMode): BallConfig {
 }
 
 // ---------------------------------------------------------------------------
-// DQN hyperparameters (see specs/dqn.md)
+// DQN hyperparameters
 // ---------------------------------------------------------------------------
 
 export const DQN = {
-  stateSize: 18,
+  stateSize: 20,
   hiddenUnits: 128,
   learningRate: 0.001,
   gamma: 0.99,
@@ -379,7 +379,7 @@ export const DQN = {
   epsilonDecayEpisodes: 8_000,
 } as const;
 
-/** Headless training-loop tunables (see specs/dqn.md). */
+/** Headless training-loop tunables. */
 export const TRAIN = {
   /** Take a gradient step every N ticks rather than every tick. */
   trainEveryTicks: 4,

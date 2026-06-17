@@ -3,7 +3,7 @@ import type { Ball } from "./Ball";
 import { TERMINAL_REWARD, DUMMY } from "../config/BallConfig";
 
 /**
- * Dense per-tick reward shaping (see specs/dqn.md). Rewards are a starting
+ * Dense per-tick reward shaping. Rewards are a starting
  * point and meant to be tuned during training — the SHAPE matters more than the
  * exact magnitudes. Every ball receives a signal every tick, never sparse.
  *

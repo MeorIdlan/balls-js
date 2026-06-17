@@ -5,10 +5,6 @@ destroyed. The twist: They receive a random initial velocity at spawn and
 are then entirely subject to physics — gravity, ball-to-ball collision, and arena boundary bouncing.
 The only decision a ball (or its AI) ever makes is **when and where to use its ability.**
 
-See [`specs/`](./specs) for the full design: [`start.md`](./specs/start.md)
-(game + architecture), [`dqn.md`](./specs/dqn.md) (AI), and
-[`starter_balls.md`](./specs/starter_balls.md) (the Sword, Shield, and Dagger).
-
 ---
 
 ## Tech stack
@@ -242,7 +238,7 @@ src/
   ai/
     DQNAgent.ts         — online + target networks, replay training, save/load
     ReplayBuffer.ts     — circular experience buffer
-    StateEncoder.ts     — game state → fixed 18-value normalised vector
+    StateEncoder.ts     — game state → fixed 20-value normalised vector
     ActionMask.ts       — per-ball, per-mode action masking
     ActionDecoder.ts    — action index → ability / aim angle
   controllers/
@@ -269,7 +265,6 @@ src/
     aiControllerFactory.ts — builds AI controllers (DQN with scripted fallback)
   main.ts               — browser entry point: responsive layout, stats panel, winner banner
 tests/                  — Vitest suites (one per module)
-specs/                  — design documents
 public/
   weights/              — built-in pre-trained weights served statically
 ```
@@ -280,7 +275,7 @@ public/
 
 - Ball movement is **never** a controller output — physics only, always.
 - All input (human or AI) flows through the `BallController` interface.
-- The state vector is a **fixed 18-value** normalised tuple — never reshape it.
+- The state vector is a **fixed 20-value** normalised tuple — never reshape it.
 - Bonus accumulators, `blockCount`, and bleed lists live on `Ball`, not the agent.
 - All tunable numbers live in `config/BallConfig.ts` — nothing hardcoded inline.
 - Train headless, deploy weights — never train during live gameplay.
@@ -308,9 +303,5 @@ public/
 The game is **scaffolded and fully test-covered** (all suites green, typecheck
 clean, production build succeeds, headless training verified end-to-end).
 
-Known simplifications and not-yet-built pieces are tracked inline in the code and
-the specs — notably: the Sword combo currently resolves on the firing tick
-(rather than as a multi-tick non-cancellable animation), thrown Daggers use an
-instantaneous raycast approximation (no in-flight projectile entities or
-wall-blocking), and the renderer uses primitive shapes with VFX/audio hooks still
-to be wired.
+Known simplifications and not-yet-built pieces are tracked inline in the code —
+notably the renderer uses primitive shapes with VFX/audio hooks still to be wired.

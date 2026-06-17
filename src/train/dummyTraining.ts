@@ -8,7 +8,7 @@ import { log, logMemory } from "./logger";
 const DUMMY_MODES: readonly DummyMode[] = ["static", "circle", "free"];
 
 /**
- * Stage 1 — Dummy training (see specs/dqn.md).
+ * Stage 1 — Dummy training.
  *
  * The learner trains against an immortal sponge dummy rather than another ball.
  * This builds dense offensive Q-values (combo hits, damageDealt, bleeds) without

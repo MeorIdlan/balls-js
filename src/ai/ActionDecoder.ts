@@ -12,7 +12,7 @@ export type DecodedAction =
 
 /**
  * Translate a raw action index into a semantic action for the given ball type
- * (see specs/dqn.md and specs/starter_balls.md). Angles use the shared 8-bucket
+ * Angles use the shared 8-bucket
  * 45° discretisation in ANGLE_BUCKETS.
  */
 export function decodeAction(

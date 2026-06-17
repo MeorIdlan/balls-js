@@ -7,7 +7,7 @@ import { actionMask } from "../ai/ActionMask";
 /**
  * Live-game controller that runs a trained DQN in pure inference mode.
  *
- * It NEVER trains (training only happens headless — see specs). Epsilon is 0,
+ * It NEVER trains (training only happens headless). Epsilon is 0,
  * so it always takes the masked argmax action.
  */
 export class DQNController implements BallController {

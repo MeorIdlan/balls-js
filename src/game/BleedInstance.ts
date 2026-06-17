@@ -4,7 +4,7 @@
  * Each dagger hit (orbit or thrown) spawns a new BleedInstance on the target.
  * Instances tick independently and expire after their duration. The damage per
  * tick is captured at creation time (base + bonus bleed at that moment) and is
- * never retroactively updated (see specs/starter_balls.md).
+ * never retroactively updated.
  */
 export class BleedInstance {
   /** Damage applied on each tick boundary (base + bonus captured at spawn). */

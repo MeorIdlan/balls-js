@@ -7,7 +7,7 @@ import type { Match } from "../game/Match";
 
 /**
  * Pixi.js renderer. Initialised FIRST so it claims the primary WebGL context
- * (TF.js then uses a secondary context — see specs/start.md).
+ * (TF.js then uses a secondary context).
  *
  * The renderer is read-only over game state: it draws what physics/game logic
  * produced and never influences the simulation.

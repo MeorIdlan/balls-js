@@ -37,7 +37,7 @@ export interface TrainOptions {
 }
 
 /**
- * Headless training loop (see specs/dqn.md). Runs the full game loop with NO
+ * Headless training loop. Runs the full game loop with NO
  * renderer, as fast as the CPU allows. This is the ONLY place training happens.
  *
  * `agentB` may be null when training against a fixed opponent (e.g. a dummy):

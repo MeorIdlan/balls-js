@@ -71,7 +71,7 @@ describe("BallConfig", () => {
   });
 
   it("defines DQN hyperparameters with the required fixed shapes", () => {
-    expect(DQN.stateSize).toBe(18);
+    expect(DQN.stateSize).toBe(20);
     expect(DQN.hiddenUnits).toBe(128);
     expect(DQN.replayBufferSize).toBe(50_000);
     expect(DQN.minReplayFill).toBe(1_000);

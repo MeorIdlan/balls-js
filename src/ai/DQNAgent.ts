@@ -6,7 +6,7 @@ import { ReplayBuffer } from "./ReplayBuffer";
 import { validActionIndices } from "./ActionMask";
 
 /**
- * Per-ball-type Deep Q-Network agent (see specs/dqn.md).
+ * Per-ball-type Deep Q-Network agent.
  *
  * Owns an online network (trained) and a frozen target network (used only for
  * Bellman targets, synced every N steps). The agent stores NO game state —

@@ -13,12 +13,12 @@ function ball(type: "sword" | "shield" | "dagger", body: any) {
 }
 
 describe("StateEncoder", () => {
-  it("produces a fixed 18-value vector", () => {
+  it("produces a fixed 20-value vector", () => {
     const self = ball("sword", { x: 0, y: 0, vx: 0, vy: 0 });
     const opp = ball("dagger", { x: 0, y: 0, vx: 0, vy: 0 });
     const v = encodeState(self, opp);
     expect(v.length).toBe(SIZE_FROM_TYPES);
-    expect(SIZE_FROM_TYPES).toBe(18);
+    expect(SIZE_FROM_TYPES).toBe(20);
   });
 
   it("normalises position to 0..1 and velocity to -1..1", () => {
@@ -63,15 +63,23 @@ describe("StateEncoder", () => {
     expect(encodeState(self, opp)[5]).toBeCloseTo(0);
   });
 
-  it("flags the opponent special and reserves unused slots as 0", () => {
+  it("flags the opponent special at index 15 and opponent combo-lock at 14", () => {
     const self = ball("dagger", { x: 0, y: 0, vx: 0, vy: 0 });
     const opp = ball("shield", { x: 0, y: 0, vx: 0, vy: 0 });
     opp.enterShieldSpecial();
     const v = encodeState(self, opp);
     expect(v[15]).toBe(1); // opponentIsInSpecial
     expect(v[6]).toBe(0); // self combo-lock (idle)
-    expect(v[7]).toBe(0); // ability3 reserved
+    expect(v[7]).toBe(0); // self in shield special (dagger → never in special)
     expect(v[14]).toBe(0); // opponent combo-lock (idle)
+  });
+
+  it("flags self in shield special at index 7", () => {
+    const self = ball("shield", { x: 0, y: 0, vx: 0, vy: 0 });
+    const opp = ball("sword", { x: 0, y: 0, vx: 0, vy: 0 });
+    expect(encodeState(self, opp)[7]).toBe(0);
+    self.enterShieldSpecial();
+    expect(encodeState(self, opp)[7]).toBe(1);
   });
 
   it("flags the self combo-lock at index 6 while a combo is active", () => {
@@ -106,6 +114,6 @@ describe("StateEncoder", () => {
   });
 
   it("re-exports the state size constant", () => {
-    expect(STATE_VECTOR_SIZE).toBe(18);
+    expect(STATE_VECTOR_SIZE).toBe(20);
   });
 });

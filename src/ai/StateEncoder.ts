@@ -19,9 +19,9 @@ export function ability1CooldownMax(config: BallConfig): number {
 }
 
 /**
- * Encode the game state from `self`'s perspective into the fixed 18-value
- * normalised StateVector (see specs/dqn.md). All values are clamped into their
- * declared ranges so raw pixel magnitudes never dominate the network.
+ * Encode the game state from `self`'s perspective into the fixed 20-value
+ * normalised StateVector. All values are clamped into their declared ranges so
+ * raw pixel magnitudes never dominate the network.
  *
  * The opponent's ball TYPE is never encoded — only observable signals.
  */
@@ -56,7 +56,7 @@ export function encodeState(self: Ball, opponent: Ball): StateVector {
     clamp(self.health / self.config.maxHealth, 0, 1),
     clamp(self.ability1CooldownTicks / selfCdMax, 0, 1),
     self.comboActive ? 1 : 0, // self combo-lock flag
-    0, // ability3 reserved
+    self.isInShieldSpecial ? 1 : 0, // self in shield special
     // opponent
     clamp(ox / ARENA.width, 0, 1),
     clamp(oy / ARENA.height, 0, 1),
@@ -69,5 +69,7 @@ export function encodeState(self: Ball, opponent: Ball): StateVector {
     // derived
     clamp(dist / ARENA_DIAGONAL, 0, 1),
     closing,
+    dirX,
+    dirY,
   ];
 }

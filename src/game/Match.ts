@@ -37,7 +37,7 @@ export interface StepResult {
 
 /**
  * Orchestrates a single 1v1 match: it owns the two balls, the physics world,
- * and the per-tick game loop described in specs/start.md.
+ * and the per-tick game loop.
  *
  * Combat resolution here is a faithful-but-simplified scaffold isolated behind
  * this class so it can be deepened without touching the AI, physics, or

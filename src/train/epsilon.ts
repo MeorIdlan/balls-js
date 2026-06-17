@@ -1,7 +1,7 @@
 import { DQN } from "../config/BallConfig";
 
 /**
- * Linearly decayed epsilon for epsilon-greedy exploration (see specs/dqn.md):
+ * Linearly decayed epsilon for epsilon-greedy exploration:
  * starts at 1.0 (pure exploration) and floors at 0.05 after decayEpisodes.
  */
 export function epsilonForEpisode(episode: number): number {
