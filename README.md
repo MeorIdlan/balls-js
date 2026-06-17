@@ -1,7 +1,7 @@
 # Ball Battle
 
 A 2D browser-based arena fighting game where two balls fight until one is
-destroyed. The twist: They receive a random initial velocity at spawn and
+destroyed. They receive a random initial velocity at spawn and
 are then entirely subject to physics — gravity, ball-to-ball collision, and arena boundary bouncing.
 The only decision a ball (or its AI) ever makes is **when and where to use its ability.**
 
@@ -149,10 +149,10 @@ npm run train -- cross 2000      # episodes per matchup
 `npm run train:full` runs the complete two-stage pipeline via
 [`src/train/fullPipeline.ts`](./src/train/fullPipeline.ts):
 
-| Stage               | Script              | Output                    |
-| ------------------- | ------------------- | ------------------------- |
-| 1 — Dummy training  | `dummyTraining.ts`  | `weights/<type>-agent-v1` |
-| 2 — Cross-play      | `crossPlay.ts`      | `weights/<type>-agent-v2` |
+| Stage              | Script             | Output                    |
+| ------------------ | ------------------ | ------------------------- |
+| 1 — Dummy training | `dummyTraining.ts` | `weights/<type>-agent-v1` |
+| 2 — Cross-play     | `crossPlay.ts`     | `weights/<type>-agent-v2` |
 
 `npm run train` invokes [`src/train/cli.ts`](./src/train/cli.ts) for running
 stages individually. Weights are saved to `weights/<type>-agent-v{1,2}/` and
@@ -163,11 +163,11 @@ also copied to `public/weights/` so the live game can fetch them without a rebui
 The Stage 1 dummy has three movement modes, each stressing different targeting
 behaviours in the learner:
 
-| Mode     | Behaviour                                                         |
-| -------- | ----------------------------------------------------------------- |
-| `static` | Pinned to the arena centre — fixed target, tests pure aim        |
-| `circle` | Orbits the centre at a configurable radius and angular speed      |
-| `free`   | Dynamic body with reduced gravity (25%) — stays airborne longer   |
+| Mode     | Behaviour                                                       |
+| -------- | --------------------------------------------------------------- |
+| `static` | Pinned to the arena centre — fixed target, tests pure aim       |
+| `circle` | Orbits the centre at a configurable radius and angular speed    |
+| `free`   | Dynamic body with reduced gravity (25%) — stays airborne longer |
 
 Default (`mixed`): the episode budget is split evenly across all three modes in
 sequence on the same persisted agent, so v1 generalises across all patterns.
@@ -284,17 +284,17 @@ public/
 
 ## Scripts reference
 
-| Script                 | Description                                       |
-| ---------------------- | ------------------------------------------------- |
-| `npm run dev`          | Start the Vite dev server (live game)             |
-| `npm run build`        | Typecheck + production build to `dist/`           |
-| `npm run preview`      | Serve the production build                        |
-| `npm test`             | Run the Vitest suite once                         |
-| `npm run test:watch`   | Run Vitest in watch mode                          |
-| `npm run typecheck`    | `tsc --noEmit` type checking                      |
-| `npm run train:full`   | Full pipeline: dummy training → cross-play        |
-| `npm run train`        | Run a single training stage (see above)           |
-| `npm run wipe-weights` | Delete trained weights to start from scratch      |
+| Script                 | Description                                  |
+| ---------------------- | -------------------------------------------- |
+| `npm run dev`          | Start the Vite dev server (live game)        |
+| `npm run build`        | Typecheck + production build to `dist/`      |
+| `npm run preview`      | Serve the production build                   |
+| `npm test`             | Run the Vitest suite once                    |
+| `npm run test:watch`   | Run Vitest in watch mode                     |
+| `npm run typecheck`    | `tsc --noEmit` type checking                 |
+| `npm run train:full`   | Full pipeline: dummy training → cross-play   |
+| `npm run train`        | Run a single training stage (see above)      |
+| `npm run wipe-weights` | Delete trained weights to start from scratch |
 
 ---
 
