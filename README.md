@@ -184,9 +184,8 @@ completed. If the process is killed mid-run, restart `npm run train:full` (or
 already-finished matchups automatically. Only the in-progress matchup is replayed
 from episode 0. The progress file is deleted when all matchups finish cleanly.
 
-**Training logs** are written to `./logs/<tag>-<timestamp>.log` and survive a
-WSL session disconnect. Check the log file to see exactly which episode and
-matchup was running when a crash occurred.
+**Training logs** are written to `./logs/<tag>-<timestamp>.log` and survive a session disconnect.
+Check the log file to see exactly which episode and matchup was running when a crash occurred.
 
 The shared loop lives in [`src/train/headless.ts`](./src/train/headless.ts).
 
